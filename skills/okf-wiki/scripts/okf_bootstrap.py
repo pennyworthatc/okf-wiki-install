@@ -145,14 +145,70 @@ def create_git_checkpoint(vault):
     return True
 
 
-def is_existing_installation(vault):
+def vault_state(vault):
+    """Classify a vault without modifying it.
+
+    Returns:
+      fresh              - path does not exist or is empty
+      empty_skeleton     - only known structural files/directories exist
+      existing_knowledge - actual knowledge/configuration exists
+    """
     if not vault.exists():
-        return False
+        return "fresh"
 
     if not vault.is_dir():
         raise RuntimeError(f"Vault path exists but is not a directory: {vault}")
 
-    return any(vault.iterdir())
+    entries = [p for p in vault.iterdir() if p.name != ".git"]
+
+    if not entries:
+        return "fresh"
+
+    allowed_files = {
+        "AGENTS.md",
+        "index.md",
+        "log.md",
+        ".gitignore",
+    }
+
+    for entry in entries:
+        if entry.is_file():
+            if entry.name not in allowed_files:
+                return "existing_knowledge"
+            continue
+
+        if entry.is_dir():
+            if entry.name == "raw":
+                # Raw must contain no files for an empty skeleton.
+                if any(p.is_file() for p in entry.rglob("*")):
+                    return "existing_knowledge"
+                continue
+
+            if entry.name == "curated":
+                # Curated skeleton may contain only index.md files
+                # at arbitrary directory depths.
+                for child in entry.rglob("*"):
+                    if child.is_file() and child.name != "index.md":
+                        return "existing_knowledge"
+                continue
+
+            if entry.name == ".obsidian":
+                # Obsidian configuration is allowed to exist in a
+                # structurally empty vault.
+                continue
+
+            if entry.name == ".okf-wiki":
+                # Existing local installation state means this is
+                # no longer a fresh/empty skeleton.
+                return "existing_knowledge"
+
+            return "existing_knowledge"
+
+    return "empty_skeleton"
+
+
+def is_existing_installation(vault):
+    return vault_state(vault) == "existing_knowledge"
 
 
 def bootstrap(vault, title):
@@ -160,9 +216,11 @@ def bootstrap(vault, title):
     print(f"Installer: {INSTALLER_ROOT}")
     print(f"Vault:     {vault}")
 
-    if is_existing_installation(vault):
+    state = vault_state(vault)
+
+    if state == "existing_knowledge":
         print()
-        print("Existing installation detected.")
+        print("Existing knowledge base detected.")
         print(f"No changes made to: {vault}")
         print()
         print("Use the existing-installation workflow for migration or inspection.")
@@ -171,7 +229,12 @@ def bootstrap(vault, title):
     vault.parent.mkdir(parents=True, exist_ok=True)
 
     print()
-    print("Fresh installation detected.")
+    if state == "empty_skeleton":
+        print("Empty structural skeleton detected.")
+        print("Existing structural files will be preserved.")
+        print("No existing knowledge will be migrated or overwritten.")
+    else:
+        print("Fresh installation detected.")
 
     interests = ask_list("Interests")
     contracts = ask_list("Contracts")
@@ -179,17 +242,25 @@ def bootstrap(vault, title):
 
     print()
     print("=== Initialize vault ===")
-    run([
-        sys.executable,
-        str(SCRIPT_DIR / "okf_init.py"),
-        str(vault),
-        "--title",
-        title,
-    ])
+
+    if state == "fresh":
+        run([
+            sys.executable,
+            str(SCRIPT_DIR / "okf_init.py"),
+            str(vault),
+            "--title",
+            title,
+        ])
+    else:
+        print("Preserving existing vault initialization.")
 
     print()
     print("=== Install local agent instructions ===")
-    install_agents(vault)
+
+    if state == "fresh":
+        install_agents(vault)
+    else:
+        print("Preserving existing AGENTS.md.")
 
     print()
     print("=== Create local configuration ===")
