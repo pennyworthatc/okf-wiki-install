@@ -277,8 +277,9 @@ This section records the state established during the current implementation ses
 
 - Repository: `pennyworthatc/okf-wiki-install`
 - Branch: `main`
-- Local commit: `ce5447f`
-- GitHub `origin/main`: verified at the same commit, `ce5447f52ac8eed664f439087dae7e1dce71cea6`
+- Installer baseline before the documentation milestone: `ce5447f`
+- README milestone commit: `93b7426` (published and synchronized with GitHub)
+- GitHub `origin/main`: verified at `93b7426cb3901b6080badf1be511f4862fa973ea`
 - Working tree: clean at the last check.
 - Offline bootstrap and core CLI scripts are present.
 - The local OKF Wiki agent skill and reference implementations are present.
@@ -376,7 +377,7 @@ The roadmap is a record of implementation status, not a guarantee that every fut
 
 ### Phase 3 — Project documentation and handoff standard
 
-**Status: In progress**
+**Status: Complete**
 
 - Rewrite this README to reflect actual functionality.
 - Document the operational workflow and CLI.
@@ -537,9 +538,9 @@ Vault and infrastructure repositories are private assets. Their remotes, backup 
 
 ## 11. Immediate next action
 
-At the checkpoint documented above, the next action is to complete and publish this README update in the installer repository.
+The README milestone was committed as `93b7426` and published to GitHub. The installer was verified clean and synchronized immediately after the push.
 
-After that, proceed to the curated knowledge workflow. Quartz should follow only after the vault's basic knowledge operations, provenance, indexing, and health checks have been adequately tested.
+The next action is Phase 4: test the curated knowledge workflow. Quartz should follow only after the vault's basic knowledge operations, provenance, indexing, and health checks have been adequately tested.
 
 ---
 
