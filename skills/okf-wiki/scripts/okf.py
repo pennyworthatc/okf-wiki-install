@@ -12,6 +12,7 @@ SUBCOMMAND_MAP: dict[str, str] = {
     "bootstrap": "okf_bootstrap.py",
     "init": "okf_init.py",
     "ingest": "okf_ingest.py",
+    "create": "okf_create.py",
     "update": "okf_update.py",
     "search": "okf_search.py",
     "status": "okf_status.py",
@@ -27,7 +28,8 @@ Usage: okf <subcommand> [flags]
 Subcommands:
   bootstrap [vault]  Bootstrap a local OKF Wiki installation
   init <vault>       Initialize a wiki vault
-  ingest <source>    Ingest an immutable raw source
+  ingest <source>    Ingest an immutable raw source (then skeleton page)
+  create <title>     Create a skeleton curated page
   update <page>      Record an intentional page update
   search <query>     Search curated knowledge
   status             Show vault status

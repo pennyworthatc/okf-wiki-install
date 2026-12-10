@@ -712,3 +712,54 @@ def has_contradiction_tag(frontmatter: dict[str, Any]) -> bool:
     }
 
     return "contradict" in normalized
+
+
+# ── Git helpers ─────────────────────────────────────────────
+
+
+def git_commit_paths(root: Path, paths, message: str) -> str:
+    """Stage exactly `paths` (relative to root or absolute) and commit.
+
+    Returns one of: 'committed', 'clean', 'unavailable'.
+    """
+    if not (root / ".git").is_dir():
+        return "unavailable"
+
+    import subprocess
+
+    rel = []
+    for p in paths:
+        p = Path(p)
+        if p.is_absolute():
+            try:
+                p = p.relative_to(root)
+            except ValueError:
+                continue
+        rel.append(str(p))
+
+    if not rel:
+        return "clean"
+
+    add = subprocess.run(
+        ["git", "-C", str(root), "add", "-A", "--"] + rel,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if add.returncode != 0:
+        return "unavailable"
+
+    status = subprocess.run(
+        ["git", "-C", str(root), "diff", "--cached", "--quiet"],
+        check=False,
+    )
+
+    if status.returncode == 0:
+        return "clean"
+
+    commit = subprocess.run(
+        ["git", "-C", str(root), "commit", "-q", "-m", message],
+        check=False,
+    )
+
+    return "committed" if commit.returncode == 0 else "unavailable"

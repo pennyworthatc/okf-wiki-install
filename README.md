@@ -76,7 +76,7 @@ Rules:
 - Detect duplicates rather than silently creating or replacing content.
 - Preserve source identity and provenance in the wiki log.
 - Treat corrections or new versions as new source material, not as silent modifications of an existing source.
-- Keep raw ingestion separate from the creation or revision of curated knowledge.
+- Keep raw ingestion separate from the *writing* of curated knowledge. Ingestion creates a skeleton `sources/<slug>.md` page (a stub with provenance and TODO sections); deciding what the source means is a curation operation. Use `--no-page` to skip the skeleton.
 
 Raw material is evidence and reference material. It is not automatically considered validated knowledge.
 
@@ -94,7 +94,7 @@ Rules:
 - Use the `contradict` tag where appropriate.
 - Make substantive revisions explicit and traceable.
 
-Ingestion does **not** automatically create curated pages. Curation is a separate operation.
+Ingestion creates only a skeleton `sources/` page with provenance and TODO sections. Filling it in — and creating any other curated pages — is a separate, intentional operation. Use `okf ingest --no-page` to skip the skeleton entirely.
 
 ### 3.3 Provenance and contradictions
 
@@ -130,7 +130,7 @@ Git checkpoint
 Periodic health checks
 ```
 
-Not every operation needs to perform every step. In particular, ingestion must not automatically generate curated knowledge or run unrelated health checks.
+Not every operation needs to perform every step. In particular, ingestion creates only a skeleton `sources/` page, never interpreted curated knowledge, and does not run health checks.
 
 ### 4.1 Ingest
 
@@ -141,9 +141,10 @@ The operation should:
 1. Inspect the source and identify its title or origin.
 2. Check for duplicates.
 3. Copy the source into `raw/` using a readable name and content hash.
-4. Record the operation in `log.md`.
-5. Rebuild relevant indexes.
-6. Create a Git commit for the completed operation.
+4. Create a skeleton `curated/sources/<slug>.md` page (`--no-page` to skip).
+5. Record the operation in `log.md`.
+6. Rebuild relevant indexes.
+7. Create a Git commit for the completed operation.
 
 Example:
 
@@ -160,6 +161,7 @@ Useful options:
 
 - `--dry-run`: inspect the proposed operation without performing ingestion.
 - `--no-commit`: perform ingestion without creating the automatic commit.
+- `--no-page`: skip creating the skeleton `sources/` page.
 - `--title`: provide a human-readable source title.
 - `--vault`: specify the target vault.
 
@@ -226,7 +228,8 @@ The available subcommands reported by the CLI are:
 |---|---|
 | `bootstrap` | Bootstrap a local OKF Wiki installation |
 | `init` | Initialize a wiki vault |
-| `ingest` | Ingest an immutable raw source |
+| `ingest` | Ingest an immutable raw source (then skeleton `sources/` page) |
+| `create` | Create a skeleton curated page |
 | `update` | Record an intentional page update |
 | `search` | Search curated knowledge |
 | `status` | Show vault status |
@@ -398,7 +401,7 @@ The roadmap is a record of implementation status, not a guarantee that every fut
 - Verify search and index behavior. — done
 - Test lint/health checks and document their actual behavior. — done (see ROADMAP.md; known gaps logged)
 
-Known gaps are tracked in ROADMAP.md ("Phase 4") and `curated/notes/phase4-open-questions.md` in the vault. Short version: `git add -A` in ingest/update, lint missing-provenance blind spot, `update --touch-generated` silent no-op without an existing `generated` key, `search` has no ranking, and the OKF-page lint false positive on literal `[text](target)` in prose.
+Known gaps are tracked in ROADMAP.md ("Phase 4") and `curated/notes/phase4-open-questions.md` in the vault. Fixed in the 2026-12-10 follow-up: scoped `git add` in ingest/update (no more `-A` sweep), lint now flags pages with no `sources` key, `--touch-generated` warns when `generated` is absent, lint ignores links inside code spans/fenced blocks, and `okf create` / ingest→skeleton-page wiring exists. Still open: `search` has no ranking.
 
 ### Phase 5 — Quartz WebView
 

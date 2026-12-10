@@ -125,3 +125,15 @@ Open items for Phase 4 close-out (owner decision pending):
 7. No `okf create` command — new pages are added by hand.
 
 Vault commits this phase: `801ac81` (create), `64af07d` (update), `29b3f4e` (log).
+
+### 2026-12-10 — Fixes for items 1, 2, 3, 7
+
+- **(1) Scoped git staging.** `git add -A` replaced with `git_commit_paths()` in okf_common: stages exactly the paths the operation touched (page, log.md, and only index.md files whose mtime changed during the index rebuild). `git add -A` no longer sweeps stray vault files into ingest/update commits. Verified: pre-existing untracked files stay untracked after an ingest/update.
+- **(2) Lint provenance gap closed.** `okf_lint.py` now reports `missing provenance: <page> (no sources key)` for pages with no `sources` at all. Verified: page without `sources` → lint rc=1; vault with 6 proper pages → rc=0.
+- **(3) `--touch-generated` no-op now warns.** Prints `WARNING: ... no \`generated\` mapping; nothing was bumped` to stderr instead of silently doing nothing.
+- **(6→7) New `okf create` command** (`okf_create.py`): creates skeleton curated pages (`curated/<dir>/<slug>.md`) with `type`, `title`, `description`, `tags`, `sources` (with `--from-raw`), `generated`, TODO body sections; refuses to overwrite; wired as `okf create`. `okf ingest` now creates a skeleton `sources/<slug>.md` page after ingesting raw (chained, mirrors upstream llm-wiki-okf behavior); `--no-page` opts out. Committed atomically with the ingest. Docs updated (README, SKILL.md; ingest = raw + skeleton only, never interpreted knowledge).
+- **(item 7, lint false positive)** Lint now strips fenced code blocks and inline code spans before scanning links, so prose like `` `[text](target)` `` no longer trips broken-link detection.
+
+Verified end-to-end on a scratch vault copy: ingest (fresh/duplicate/no-page/dry-run) creates skeleton + commits exactly raw+log+skeleton+changed indexes; scoped commit leaves unrelated untracked files alone; lint catches missing provenance; code-span links ignored; warning printed for missing `generated`.
+
+Remaining open: `search` ranking (item 4 — explained, not implemented by decision), frontmatter re-serialization style drift (item 5 — explained, not implemented by decision).

@@ -116,11 +116,20 @@ Rules:
 * Use a short human-readable name plus a short content hash.
 * Detect duplicate content.
 * Do not silently replace an existing source.
+* Create a skeleton `curated/sources/<slug>.md` page (via `okf_create`) with provenance and TODO sections — pass `--no-page` to skip.
 * Update the log.
 * Rebuild relevant indexes.
 * Commit the complete operation unless explicitly disabled.
 
-Ingest does not automatically create curated knowledge or run health checks.
+Ingest creates only the skeleton source page. It does not write interpreted curated knowledge and does not run health checks.
+
+### CREATE
+
+Create a skeleton curated page (used by INGEST for `sources/<slug>.md`; also available directly).
+
+* Writes `curated/<dir>/<slug>.md` with `type`, `title`, `description`, `tags`, `sources` (when `--from-raw` is given), `generated`, and TODO sections.
+* Never overwrites an existing page.
+* Rebuilds indexes and commits unless disabled.
 
 ### UPDATE
 

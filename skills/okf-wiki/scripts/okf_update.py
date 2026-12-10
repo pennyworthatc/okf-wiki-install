@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
+import sys
 from pathlib import Path
 
 from okf_common import (
     atomic_write_text,
+    git_commit_paths,
     now_iso,
     parse_frontmatter,
     render_markdown,
@@ -135,6 +136,12 @@ def main() -> int:
                 "ERROR: generated metadata exists but is not a mapping",
             )
             return 1
+        else:
+            print(
+                "WARNING: --touch-generated requested but the page has no "
+                "`generated` mapping; nothing was bumped.",
+                file=sys.stderr,
+            )
 
     if args.dry_run:
         print(f"[dry-run] update {page_rel}")
@@ -163,6 +170,12 @@ def main() -> int:
     )
     print("Updated log.md")
 
+    # Snapshot index mtimes so the commit stages only indexes actually changed.
+    index_before = {
+        p: p.stat().st_mtime_ns
+        for p in (root / "curated").rglob("index.md")
+    } if (root / "curated").is_dir() else {}
+
     # Rebuild indexes unless explicitly disabled.
     if not args.no_index:
         from okf_index import main as index_main
@@ -178,36 +191,24 @@ def main() -> int:
             print("Index rebuild failed.")
             return rc
 
-    # Commit the complete operation.
+    # Commit exactly the paths this operation touched: the page, the log,
+    # and any curated index.md whose mtime changed during the rebuild.
     if not args.no_commit:
-        git_dir = root / ".git"
-
-        if git_dir.is_dir():
-            try:
-                subprocess.run(
-                    ["git", "-C", str(root), "add", "-A"],
-                    check=True,
-                )
-
-                result = subprocess.run(
-                    [
-                        "git",
-                        "-C",
-                        str(root),
-                        "commit",
-                        "-m",
-                        message,
-                    ],
-                    check=False,
-                )
-
-                if result.returncode == 0:
-                    print(f"Committed: {message}")
-                else:
-                    print("No Git commit created.")
-
-            except subprocess.CalledProcessError as exc:
-                print(f"(git skipped: {exc})")
+        index_after = (root / "curated").rglob("index.md") if (root / "curated").is_dir() else []
+        changed_indexes = [
+            p for p in index_after
+            if p.stat().st_mtime_ns != index_before.get(p)
+        ]
+        touched = [page.relative_to(root), Path("log.md")] + [
+            p.relative_to(root) for p in changed_indexes
+        ]
+        result = git_commit_paths(root, touched, message)
+        if result == "committed":
+            print(f"Committed: {message}")
+        elif result == "clean":
+            print("No Git commit created (nothing staged).")
+        else:
+            print("(git skipped)")
 
     return 0
 

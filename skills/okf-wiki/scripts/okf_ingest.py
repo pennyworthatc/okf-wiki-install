@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from okf_common import now_iso, slugify, vault_root
+from okf_common import git_commit_paths, now_iso, slugify, vault_root
 
 
 def _raw_filename(source: Path, data: bytes) -> str:
@@ -56,6 +56,11 @@ def main() -> int:
         "--title",
         default=None,
         help="Human-readable source title",
+    )
+    ap.add_argument(
+        "--no-page",
+        action="store_true",
+        help="Do not create the skeleton sources/<slug>.md page",
     )
     ap.add_argument(
         "--no-commit",
@@ -119,6 +124,10 @@ def main() -> int:
         print(f"[dry-run] copy {source_path} → {raw_dest}")
         print(f"[dry-run] title: {title}")
         print(f"[dry-run] raw: {raw_rel}")
+        if not args.no_page:
+            print(f"[dry-run] create skeleton curated/sources/{slugify(title) or 'source'}.md")
+        else:
+            print("[dry-run] no skeleton page (--no-page)")
         print("[dry-run] update indexes")
         print("[dry-run] update log")
         if not args.no_commit:
@@ -134,7 +143,31 @@ def main() -> int:
     _append_log(root, entry)
     print("Updated log.md")
 
-    # 3. Rebuild indexes.
+    # 3. Create the skeleton source page unless suppressed.
+    skeleton_path = None
+    if not args.no_page:
+        from okf_create import create_page
+
+        skeleton_path, status = create_page(
+            root,
+            page_type="Source",
+            title=title,
+            directory="sources",
+            slug=slugify(title) or None,
+            resource=raw_rel,
+        )
+        if status == "exists":
+            print(f"Skeleton page already exists: {skeleton_path}")
+        else:
+            print(f"Created skeleton page: {skeleton_path}")
+
+    # Snapshot index mtimes so the commit stages only indexes actually changed.
+    index_before = {
+        p: p.stat().st_mtime_ns
+        for p in (root / "curated").rglob("index.md")
+    } if (root / "curated").is_dir() else {}
+
+    # 4. Rebuild indexes.
     from okf_index import main as index_main
 
     old_argv = sys.argv
@@ -148,42 +181,28 @@ def main() -> int:
         print("Index rebuild failed.", file=sys.stderr)
         return rc
 
-    # 4. Commit the complete operation.
+    # 5. Commit the complete operation.
     if not args.no_commit:
-        git_dir = root / ".git"
-
-        if git_dir.is_dir():
-            try:
-                subprocess.run(
-                    ["git", "-C", str(root), "add", "-A"],
-                    check=True,
-                )
-
-                result = subprocess.run(
-                    [
-                        "git",
-                        "-C",
-                        str(root),
-                        "commit",
-                        "-m",
-                        f"ingest: {slugify(title) or 'source'}",
-                    ],
-                    check=False,
-                )
-
-                if result.returncode == 0:
-                    print(
-                        f"Committed: ingest: "
-                        f"{slugify(title) or 'source'}"
-                    )
-                else:
-                    print(
-                        "No Git commit created.",
-                        file=sys.stderr,
-                    )
-
-            except subprocess.CalledProcessError as e:
-                print(f"(git skipped: {e})")
+        changed_indexes = [
+            p
+            for p in ((root / "curated").rglob("index.md") if (root / "curated").is_dir() else [])
+            if p.stat().st_mtime_ns != index_before.get(p)
+        ]
+        touched = [Path(raw_rel.lstrip("/")), Path("log.md")]
+        if skeleton_path is not None:
+            touched.append(skeleton_path.relative_to(root))
+        touched += [p.relative_to(root) for p in changed_indexes]
+        result = git_commit_paths(
+            root,
+            touched,
+            f"ingest: {slugify(title) or 'source'}",
+        )
+        if result == "committed":
+            print(f"Committed: ingest: {slugify(title) or 'source'}")
+        elif result == "clean":
+            print("No Git commit created (nothing staged).")
+        else:
+            print("(git skipped)", file=sys.stderr)
 
     print(f"\nDone. Raw source: {raw_rel}")
     return 0

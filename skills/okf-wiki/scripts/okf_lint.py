@@ -12,7 +12,16 @@ from okf_common import (
     vault_root,
 )
 
+import re as _re
+# Drop fenced code blocks and inline code spans before scanning links,
+# so prose like `[text](target)` inside backticks is not a broken link.
+_FENCE_RE = _re.compile(r"(^|\n)```.*?(\n```|\Z)", _re.DOTALL)
+_CODE_SPAN_RE = _re.compile(r"`[^`\n]*`")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+
+
+def _strip_code(text: str) -> str:
+    return _CODE_SPAN_RE.sub("", _FENCE_RE.sub("\n", text))
 
 
 def _is_external(link: str) -> bool:
@@ -23,7 +32,7 @@ def _is_external(link: str) -> bool:
 
 
 def _check_links(root: Path, concept, problems: list[str]) -> None:
-    for link in LINK_RE.findall(concept.body):
+    for link in LINK_RE.findall(_strip_code(concept.body)):
         link = link.split("#", 1)[0].split("?", 1)[0].strip()
         if not link or _is_external(link):
             continue
@@ -45,8 +54,8 @@ def _check_provenance(root: Path, concept, problems: list[str]) -> None:
     sources = concept.frontmatter.get("sources")
 
     if sources is None:
+        problems.append(f"missing provenance: {concept.rel} (no sources key)")
         return
-
     if not isinstance(sources, list):
         problems.append(f"invalid sources metadata: {concept.rel}")
         return
