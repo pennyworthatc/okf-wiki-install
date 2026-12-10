@@ -401,7 +401,7 @@ The roadmap is a record of implementation status, not a guarantee that every fut
 - Verify search and index behavior. — done
 - Test lint/health checks and document their actual behavior. — done (see ROADMAP.md; known gaps logged)
 
-Known gaps are tracked in ROADMAP.md ("Phase 4") and `curated/notes/phase4-open-questions.md` in the vault. Fixed in the 2026-12-10 follow-up: scoped `git add` in ingest/update (no more `-A` sweep), lint now flags pages with no `sources` key, `--touch-generated` warns when `generated` is absent, lint ignores links inside code spans/fenced blocks, and `okf create` / ingest→skeleton-page wiring exists. Still open: `search` has no ranking.
+Known gaps are tracked in ROADMAP.md ("Phase 4") and `curated/notes/phase4-open-questions.md` in the vault. Fixed in the 2026-12-10 follow-up: scoped `git add` in ingest/update (no more `-A` sweep), lint now flags pages with no `sources` key, `--touch-generated` warns when `generated` is absent, lint ignores links inside code spans/fenced blocks, and `okf create` / ingest→skeleton-page wiring exists. `search` deliberately has no ranking — the calling model re-ranks the hits from title/description, which is sufficient at this corpus size; revisit if the vault grows past a few hundred pages. Frontmatter re-serialization drift on `update` is accepted as-is (values preserved, only formatting normalized).
 
 ### Phase 5 — Quartz WebView
 

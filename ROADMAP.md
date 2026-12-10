@@ -141,3 +141,8 @@ Remaining open: `search` ranking (item 4 — explained, not implemented by decis
 ### 2026-12-10 — Backfill skeleton source pages (vault)
 
 Created skeleton `curated/sources/*.md` for the five already-ingested raw sources via `okf create --from-raw` (`okf-spec-v03`, `pi-readme`, `pi-reference`, `hermes-skill`, `hermes-reference`), committed as vault `740dff6`. `okf lint` → 11 pages, 0 problems. Skeletons carry TODO placeholders and are meant to be filled in during curation passes.
+
+### 2026-12-10 — Decisions on items 4 and 5
+
+- **(4) search ranking — closed, won't fix (for now).** The CLI returns path-sorted substring matches with title/description. The calling model re-ranks from that output; adding BM25/ranking to the script is duplicated effort at this corpus size. Revisit if the vault grows past a few hundred pages or if non-agent consumers (scripts, hooks) start depending on ordering.
+- **(5) frontmatter re-serialization drift — accepted as-is.** `okf update` round-trips YAML through the internal parser/serializer; values are preserved, formatting normalizes (block lists, unquoted timestamps). Not worth a surgical YAML editor or a heavier dependency for a cosmetic diff.
