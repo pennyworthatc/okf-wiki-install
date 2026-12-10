@@ -8,7 +8,7 @@ Project history, plan, and operational log. README carries the short phase list 
 - Phase 1 — Offline core — done
 - Phase 2 — Initial vault bootstrap and reference ingestion — done
 - Phase 3 — Project documentation and handoff standard — done
-- Phase 4 — Curated knowledge workflow — in progress
+- Phase 4 — Curated knowledge workflow — done
 - Phase 5 — Quartz WebView — planned
 - Phase 6 — Human editing and private sync (Obsidian, vault remote) — planned
 - Phase 7 — Infrastructure and remote access — planned
@@ -105,7 +105,7 @@ Verification:
 Vault commits so far: `9cde26d` (start) → `801ac81` (create) → `64af07d` (update).
 Still pending: log entry for the curated creation (blocked mid-write when the approval prompt timed out; log.md currently has no entry for `801ac81`), README/ROADMAP status update, commit of installer changes.
 
-### 2026-12-10 — Docs updated (installer)
+### 2026-12-10 — README progress snapshot (superseded by close-out below)
 
 README changes:
 - §7 header now points to ROADMAP.md for detail; checkpoint date 2026-12-10.
@@ -146,3 +146,26 @@ Created skeleton `curated/sources/*.md` for the five already-ingested raw source
 
 - **(4) search ranking — closed, won't fix (for now).** The CLI returns path-sorted substring matches with title/description. The calling model re-ranks from that output; adding BM25/ranking to the script is duplicated effort at this corpus size. Revisit if the vault grows past a few hundred pages or if non-agent consumers (scripts, hooks) start depending on ordering.
 - **(5) frontmatter re-serialization drift — accepted as-is.** `okf update` round-trips YAML through the internal parser/serializer; values are preserved, formatting normalizes (block lists, unquoted timestamps). Not worth a surgical YAML editor or a heavier dependency for a cosmetic diff.
+
+### 2026-12-10 — Phase 4 close-out
+
+Phase 4 is complete and pushed.
+
+Final state:
+- Installer `main` clean, pushed; HEAD records the Phase 4 fix (`d662274`) and the docs/decisions commits.
+- Vault `main` at `740dff6`: 11 curated pages, `okf lint` → 0 problems. Working tree clean.
+- 6 authored knowledge pages; 5 skeleton `sources/` pages backfilled from the ingested raw files (TODO bodies, pending curation).
+
+Closed gaps (all verified on a scratch vault before landing):
+- Scoped git staging (no more `-A` sweep) — ingest/update/create commit exactly the touched paths.
+- Lint flags pages with no `sources` key (previously silent).
+- `--touch-generated` warns when the page has no `generated` mapping.
+- Lint ignores links inside code spans/fenced blocks.
+- `okf create` command added; `okf ingest` creates a skeleton `sources/<slug>.md` page (`--no-page` opts out).
+
+Accepted as-is (recorded, not defects):
+- `search` has no ranking; the calling model re-ranks. Revisit at a few hundred pages.
+- `okf update` re-serializes frontmatter (values preserved, formatting normalized).
+- 5 skeleton source pages are TODO stubs; filling them in is routine curation, not Phase 4 scope.
+
+Out of scope / next: Phase 5 (Quartz WebView). Vault still has no git remote.

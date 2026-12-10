@@ -292,8 +292,8 @@ This section records the state established during the current implementation ses
 
 - Path: `/opt/okf-wiki/okf-wiki-vault`
 - Branch: `main`
-- Latest commit: see `git log` (Phase 4 commits: `801ac81` create curated pages, `64af07d` update, `29b3f4e` log)
-- Working tree: clean after Phase 4.
+- Latest commit: see `git log` (Phase 4 commits: `801ac81` create curated pages, `64af07d` update, `29b3f4e` log, `740dff6` skeleton sources)
+- Working tree: clean after Phase 4. `lint` reports 0 problems across 11 pages.
 - No Git remote is configured.
 - Initial vault structure and agent instructions are present.
 - `.okf-wiki/config.yaml` has restrictive permissions (`600`).
@@ -335,7 +335,7 @@ The Pi and Hermes materials are reference implementations, not replacements for 
 | Automatic log updates and index rebuild during ingestion | Verified during the five ingestions |
 | Per-ingestion Git checkpoints | Verified |
 | CLI workflows (status/search/lint/index/update/diff) | Exercised and verified on a scratch vault and on the real vault (Phase 4) |
-| Curated knowledge creation | Phase 4: 6 pages authored and linked (concepts ×3, entities ×2, notes ×1) |
+| Curated knowledge creation | Complete — 11 curated pages (6 knowledge pages + 5 source skeletons), lint clean |
 | Vault GitHub remote | Not configured |
 | Quartz WebView | Not installed |
 | Obsidian integration | Not configured |
@@ -392,16 +392,17 @@ The roadmap is a record of implementation status, not a guarantee that every fut
 
 ### Phase 4 — Curated knowledge workflow
 
-**Status: In progress (initial pass complete)**
+**Status: Complete**
 
 - Inspect the ingested OKF and implementation references. — done
 - Define and test the first curated pages. — done (6 pages)
 - Verify provenance conventions. — done (footnote-keyed-to-`sources[].id`, `/raw/` resources)
 - Exercise intentional page updates. — done (`okf update --touch-generated`)
 - Verify search and index behavior. — done
-- Test lint/health checks and document their actual behavior. — done (see ROADMAP.md; known gaps logged)
+- Test lint/health checks and document their actual behavior. — done (see ROADMAP.md)
+- Close out known CLI/lint gaps. — done (scoped `git add`, lint provenance check, `--touch-generated` warning, link-check skips code spans/fences, `okf create` + ingest→skeleton wiring)
 
-Known gaps are tracked in ROADMAP.md ("Phase 4") and `curated/notes/phase4-open-questions.md` in the vault. Fixed in the 2026-12-10 follow-up: scoped `git add` in ingest/update (no more `-A` sweep), lint now flags pages with no `sources` key, `--touch-generated` warns when `generated` is absent, lint ignores links inside code spans/fenced blocks, and `okf create` / ingest→skeleton-page wiring exists. `search` deliberately has no ranking — the calling model re-ranks the hits from title/description, which is sufficient at this corpus size; revisit if the vault grows past a few hundred pages. Frontmatter re-serialization drift on `update` is accepted as-is (values preserved, only formatting normalized).
+Accepted as-is (documented, not defects to fix now): `search` has no ranking — the calling model re-ranks hits from title/description, sufficient at this corpus size; `okf update` re-serializes frontmatter (values preserved, formatting normalized). Known gaps and decisions are tracked in ROADMAP.md ("Phase 4") and `curated/notes/phase4-open-questions.md` in the vault.
 
 ### Phase 5 — Quartz WebView
 
@@ -545,9 +546,9 @@ Vault and infrastructure repositories are private assets. Their remotes, backup 
 
 ## 11. Immediate next action
 
-Phase 4's initial pass is done: curated pages are authored, provenance conventions are exercised, and the core CLI paths have been verified end to end (see ROADMAP.md). Remaining Phase 4 work is closing the known gaps listed in ROADMAP.md and in the vault's `curated/notes/phase4-open-questions.md`.
+Phase 4 is complete: curated pages are authored, provenance conventions are exercised, the core CLI paths are verified end to end, and the known CLI/lint gaps are closed or explicitly accepted (see ROADMAP.md). The vault currently holds 11 curated pages; `okf lint` is clean.
 
-Next action: decide whether to fix the known CLI/lint gaps (git add -A scope, lint missing-provenance blind spot, `--touch-generated` silent no-op) or defer them, and then close Phase 4. Quartz should follow only after the vault's basic knowledge operations, provenance, indexing, and health checks have been adequately tested.
+Next action: Phase 5 — Quartz WebView. It should follow only now that the vault's basic knowledge operations, provenance, indexing, and health checks have been tested. Note that the 5 `sources/` skeleton pages are still TODO stubs; filling them in is routine curation work that can happen in parallel with Phase 5 or before it.
 
 ---
 
