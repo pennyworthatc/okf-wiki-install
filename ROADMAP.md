@@ -1,0 +1,127 @@
+# OKF Wiki Roadmap
+
+Project history, plan, and operational log. README carries the short phase list and status; this file carries the detail: events, bugs, conflicts, decisions, and their resolutions.
+
+## Phase status (mirror of README)
+
+- Phase 0 — Project foundation — done
+- Phase 1 — Offline core — done
+- Phase 2 — Initial vault bootstrap and reference ingestion — done
+- Phase 3 — Project documentation and handoff standard — done
+- Phase 4 — Curated knowledge workflow — in progress
+- Phase 5 — Quartz WebView — planned
+- Phase 6 — Human editing and private sync (Obsidian, vault remote) — planned
+- Phase 7 — Infrastructure and remote access — planned
+- Phase 8 — Migration and routine maintenance — planned
+
+## Phase 4 plan (approved 2026-12-10)
+
+Scope: exercise the curated knowledge workflow end to end on the real vault.
+Constraint: curated pages must be extensive, well-documented wiki pages with interlinks, sufficient for future use.
+
+Steps:
+1. Installer hygiene — ignore `graphify-out/`, create this ROADMAP.md, fix README drift.
+2. Baseline CLI verification in a scratch vault copy (/tmp, not the real vault).
+3. Define curated page conventions (frontmatter, layout, links, naming).
+4. Author 6 curated pages:
+   - concepts/open-knowledge-format.md
+   - concepts/knowledge-provenance.md
+   - concepts/raw-vs-curated.md
+   - entities/pi-llm-wiki-okf.md
+   - entities/hermes-llm-wiki-skill.md
+   - notes/phase4-open-questions.md
+5. Exercise write path: index rebuild, `update --touch-generated`, `update --dry-run`.
+6. Verify search/index/lint/provenance; fix bugs found; raise improvements/conflicts separately.
+7. Update README (short status + pointer to this file), commit, handoff.
+
+Decisions (from review):
+- Installer changes committed directly to `main` after approval.
+- `graphify-out/` added to `.gitignore`.
+- ROADMAP.md holds detailed history; README keeps a simple phase/status list.
+- Bugs found during verification: fix in installer. Improvements/conflicts: raise and resolve later, not silently.
+- Commit to `main` directly (no worktree) for this phase.
+
+## Operational log
+
+### 2026-12-10 — Phase 4 kickoff
+
+State observed at start:
+- installer `main` @ `56189ab`, `origin/main` at same hash, working tree had untracked `graphify-out/` (generated locally 2026-12-09, 419 nodes / 699 edges).
+- README §7.1 recorded `origin/main` as `93b7426` — stale by one commit.
+- vault `main` @ `9cde26d`, clean, no remote, `raw/` 5 sources, `curated/` empty.
+- Graphify run exists but is not part of the install path.
+
+Action: created this ROADMAP.md; proceeding with Step 1 (scratch verification).
+
+### 2026-12-10 — Step 1: baseline CLI verification (scratch copy)
+
+Method: `cp -a` of the vault to `/tmp/okf-verify-vault`, `git init` there, ran the CLI against it with `OKF_WIKI_VAULT`. Real vault untouched.
+
+Verified working:
+- `status` — reports raw/curated counts and git branch correctly (branch shown as `master` in scratch).
+- `search okf` — returns the 5 auto-generated curated index files; `search "Test Page"` returns page path, title, description. Search indexes `index.md` files too (they contain the query term); no ranking, plain substring match, path-sorted.
+- `lint` on empty vault → 0 problems, exit 0. With a deliberately bad page (broken link + nonexistent provenance + REVIEW marker): reports all three, exit 1. Frontmatter `type` check exists; `index.md` files are treated as concepts by `load_bundle`? — no: lint said "Curated pages checked: 1" with only the test page present, so index files are excluded as reserved. Good.
+- `index` rebuild — regenerated `curated/<dir>/index.md` preserving manual content outside the `okf:auto-index` marker block; added the page to auto-index. `Changed: 0` on no-op rerun, `Changed: 1` after adding a page.
+- `update --dry-run` — prints planned steps, touches nothing.
+- `update --touch-generated --message ...` — commits (`git add -A`) with the message, updates log, rebuilt indexes, `generated.at` bumped.
+- `diff` — read-only, correct.
+
+Bugs / sharp edges found (none blocking Phase 4 content work):
+1. `okf_update.py` (and `okf_ingest.py`) commit with `git add -A` — any unrelated uncommitted files in the vault get swept into the ingest/update commit. For the vault flow this is probably intended, but it is wider than "the complete operation" the README claims. Candidate fix: `git add` only the paths the operation touched, or document the behavior. Logged as an improvement, NOT fixed yet (per decision: fix bugs that break the workflow; raise the rest).
+2. `update --touch-generated` only bumps `generated.at` if the `generated` mapping already exists — silent no-op otherwise (no warning). Minor.
+3. `okf index` output is not idempotent w.r.t. leading blank lines — the auto-index block starts with a blank line after the marker; reruns are stable (`Changed: 0`), so cosmetic only.
+4. `search` matches against `path + title + description + body + tags` but returns no line/context and no ranking — fine at this scale.
+5. `git add -A` in ingest/update also means `.okf-wiki/config.yaml` (mode 600) would be committed if it were ever modified — it is already tracked? No: vault `.gitignore` contains `.okf-wiki/config.yaml` (created by init presumably) — verify before relying. ACTION: check vault `.gitignore`.
+6. lint does NOT flag a curated page with no `sources` at all (provenance check only fires when `sources` is present but malformed/missing). Pages without provenance pass silently. This is a real gap vs. the README claim "missing or unresolved provenance". For Phase 4 pages I will always set `sources`, and lint's blind spot goes on the known-issues list.
+7. `okf status` prints branch but not ahead/behind vs remote (vault has no remote — expected).
+8. `lint` counts curated pages as files under `curated/` that are not reserved; the scratch run showed `Curated pages checked: 1` for one test page — OK.
+
+Decisions:
+- No installer code changes for this phase unless a later step hits a hard blocker.
+- The `git add -A` behavior and lint provenance gap get raised with the user after Phase 4 completes; not silently changed.
+
+### 2026-12-10 — .gitignore check (vault)
+
+Vault `.gitignore` already contains `.okf-wiki/config.yaml`; `git check-ignore -v` confirms `.okf-wiki/config.yaml` is ignored, so `git add -A` in ingest/update will not publish private config. Remaining `git add -A` sharp edge is limited to untracked non-ignored files created in the vault between operations.
+
+### 2026-12-10 — Steps 2–5: curated pages authored and verified (vault)
+
+Pages created in `okf-wiki-vault` (commit `801ac81`, 6 principles/pages, 563 insertions):
+- concepts/open-knowledge-format.md — OKF v0.3 summary: bundle model, frontmatter, provenance families, links/paths, indexes, attested computations, versioning.
+- concepts/knowledge-provenance.md — `sources` family, credibility signals, `generated`/`verified`, trust tiers, footnote convention, vault rules.
+- concepts/raw-vs-curated.md — two-layer model, rules, crossing the boundary, directory roles, failure modes.
+- entities/pi-llm-wiki-okf.md — upstream reference implementation (Pi coding agent).
+- entities/hermes-llm-wiki-skill.md — Hermes `llm-wiki` skill v2.1.0 reference.
+- notes/phase4-open-questions.md — known issues, deferred decisions, spec/impl divergences.
+
+All pages: `sources` → `/raw/*.md` with `id`, footnote attribution, `generated.by = agent/alfred`, `status: stable` (notes page `draft`).
+
+Verification:
+- `okf index` — regenerated 3 sub-indexes; `Lint` initially flagged a false positive: the OKF page contained the literal `[text](target)` inside prose, which the link regex matched as a broken link. Reworded the sentence (no `[...](...)` literal). After fix: **0 problems, 6 pages checked, rc=0**.
+- `okf search "provenance"` and `okf search "OKF"` — all six pages and indexes are discoverable.
+- `okf update curated/notes/phase4-open-questions.md --touch-generated --message "update: phase4 notes - verified update path"` — commit `64af07d`; log.md updated; indexes rebuilt (no change); **observed defect:** frontmatter re-serialization expanded `tags` to block list, unquoted the timestamp, and dropped quoting on `description`. Content preserved; purely cosmetic.
+- Curated creation was committed with a single manual `git add curated && git commit` (not via `okf update`), because `okf update` requires an existing page and there is no `okf create` command — new pages are added by hand. Gap noted.
+
+Vault commits so far: `9cde26d` (start) → `801ac81` (create) → `64af07d` (update).
+Still pending: log entry for the curated creation (blocked mid-write when the approval prompt timed out; log.md currently has no entry for `801ac81`), README/ROADMAP status update, commit of installer changes.
+
+### 2026-12-10 — Docs updated (installer)
+
+README changes:
+- §7 header now points to ROADMAP.md for detail; checkpoint date 2026-12-10.
+- §7.1 origin/main note corrected (was stale `93b7426`; now records `56189ab` as the pre-Phase-4 synced point).
+- §7.2 vault commits recorded (`801ac81`, `64af07d`, `29b3f4e`).
+- §7.4: CLI workflows marked verified; curated knowledge marked as Phase 4 initial pass (6 pages).
+- §8 Phase 4 marked "In progress (initial pass complete)" with per-item status.
+- §11 next action updated.
+
+Open items for Phase 4 close-out (owner decision pending):
+1. `git add -A` scope in `okf_update.py` / `okf_ingest.py` — fix or document.
+2. `okf lint` missing-provenance blind spot (page without any `sources` passes silently).
+3. `okf update --touch-generated` silent no-op when `generated` absent — warn.
+4. `search` ranking/context; `index.md` files appear in search hits.
+5. `okf update` re-serializes frontmatter (style drift only; values preserved).
+6. lint false positive when prose contains a literal `[x](y)` pattern — workaround is to avoid the pattern in prose; a real fix would exclude code spans.
+7. No `okf create` command — new pages are added by hand.
+
+Vault commits this phase: `801ac81` (create), `64af07d` (update), `29b3f4e` (log).

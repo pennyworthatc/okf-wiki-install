@@ -269,7 +269,9 @@ The presence of a CLI command does not by itself mean that every workflow has be
 
 ## 7. Current project state
 
-**Last documented checkpoint: 2026-11-30**
+**Last documented checkpoint: 2026-12-10**
+
+Detailed per-phase history, decisions, and operational incidents live in [`ROADMAP.md`](ROADMAP.md). This section lists status only.
 
 This section records the state established during the current implementation session. It must be updated whenever a milestone changes the actual project state.
 
@@ -277,10 +279,9 @@ This section records the state established during the current implementation ses
 
 - Repository: `pennyworthatc/okf-wiki-install`
 - Branch: `main`
-- Installer baseline before the documentation milestone: `ce5447f`
-- README milestone commit: `93b7426` (published and synchronized with GitHub)
-- GitHub `origin/main`: verified at `93b7426cb3901b6080badf1be511f4862fa973ea`
-- Working tree: clean at the last check.
+- `main` head: see `git log` / `origin/main` (commit hashes change with each milestone; ROADMAP.md records them per phase).
+- `origin/main` was in sync at `56189ab` before the Phase 4 documentation commit.
+- Working tree: clean at the last check, apart from the untracked `graphify-out/` directory, which is now gitignored.
 - Offline bootstrap and core CLI scripts are present.
 - The local OKF Wiki agent skill and reference implementations are present.
 
@@ -288,8 +289,8 @@ This section records the state established during the current implementation ses
 
 - Path: `/opt/okf-wiki/okf-wiki-vault`
 - Branch: `main`
-- Latest commit: `9cde26d`
-- Working tree: clean after source ingestion.
+- Latest commit: see `git log` (Phase 4 commits: `801ac81` create curated pages, `64af07d` update, `29b3f4e` log)
+- Working tree: clean after Phase 4.
 - No Git remote is configured.
 - Initial vault structure and agent instructions are present.
 - `.okf-wiki/config.yaml` has restrictive permissions (`600`).
@@ -330,7 +331,8 @@ The Pi and Hermes materials are reference implementations, not replacements for 
 | Raw ingestion | Executed successfully for five sources |
 | Automatic log updates and index rebuild during ingestion | Verified during the five ingestions |
 | Per-ingestion Git checkpoints | Verified |
-| Curated knowledge creation | Not yet started |
+| CLI workflows (status/search/lint/index/update/diff) | Exercised and verified on a scratch vault and on the real vault (Phase 4) |
+| Curated knowledge creation | Phase 4: 6 pages authored and linked (concepts ×3, entities ×2, notes ×1) |
 | Vault GitHub remote | Not configured |
 | Quartz WebView | Not installed |
 | Obsidian integration | Not configured |
@@ -387,14 +389,16 @@ The roadmap is a record of implementation status, not a guarantee that every fut
 
 ### Phase 4 — Curated knowledge workflow
 
-**Status: Pending**
+**Status: In progress (initial pass complete)**
 
-- Inspect the ingested OKF and implementation references.
-- Define and test the first curated pages.
-- Verify provenance conventions.
-- Exercise intentional page updates.
-- Verify search and index behavior.
-- Test lint/health checks and document their actual behavior.
+- Inspect the ingested OKF and implementation references. — done
+- Define and test the first curated pages. — done (6 pages)
+- Verify provenance conventions. — done (footnote-keyed-to-`sources[].id`, `/raw/` resources)
+- Exercise intentional page updates. — done (`okf update --touch-generated`)
+- Verify search and index behavior. — done
+- Test lint/health checks and document their actual behavior. — done (see ROADMAP.md; known gaps logged)
+
+Known gaps are tracked in ROADMAP.md ("Phase 4") and `curated/notes/phase4-open-questions.md` in the vault. Short version: `git add -A` in ingest/update, lint missing-provenance blind spot, `update --touch-generated` silent no-op without an existing `generated` key, `search` has no ranking, and the OKF-page lint false positive on literal `[text](target)` in prose.
 
 ### Phase 5 — Quartz WebView
 
@@ -538,9 +542,9 @@ Vault and infrastructure repositories are private assets. Their remotes, backup 
 
 ## 11. Immediate next action
 
-The README milestone was committed as `93b7426` and published to GitHub. The installer was verified clean and synchronized immediately after the push.
+Phase 4's initial pass is done: curated pages are authored, provenance conventions are exercised, and the core CLI paths have been verified end to end (see ROADMAP.md). Remaining Phase 4 work is closing the known gaps listed in ROADMAP.md and in the vault's `curated/notes/phase4-open-questions.md`.
 
-The next action is Phase 4: test the curated knowledge workflow. Quartz should follow only after the vault's basic knowledge operations, provenance, indexing, and health checks have been adequately tested.
+Next action: decide whether to fix the known CLI/lint gaps (git add -A scope, lint missing-provenance blind spot, `--touch-generated` silent no-op) or defer them, and then close Phase 4. Quartz should follow only after the vault's basic knowledge operations, provenance, indexing, and health checks have been adequately tested.
 
 ---
 
