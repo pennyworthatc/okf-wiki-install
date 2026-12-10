@@ -137,3 +137,7 @@ Vault commits this phase: `801ac81` (create), `64af07d` (update), `29b3f4e` (log
 Verified end-to-end on a scratch vault copy: ingest (fresh/duplicate/no-page/dry-run) creates skeleton + commits exactly raw+log+skeleton+changed indexes; scoped commit leaves unrelated untracked files alone; lint catches missing provenance; code-span links ignored; warning printed for missing `generated`.
 
 Remaining open: `search` ranking (item 4 — explained, not implemented by decision), frontmatter re-serialization style drift (item 5 — explained, not implemented by decision).
+
+### 2026-12-10 — Backfill skeleton source pages (vault)
+
+Created skeleton `curated/sources/*.md` for the five already-ingested raw sources via `okf create --from-raw` (`okf-spec-v03`, `pi-readme`, `pi-reference`, `hermes-skill`, `hermes-reference`), committed as vault `740dff6`. `okf lint` → 11 pages, 0 problems. Skeletons carry TODO placeholders and are meant to be filled in during curation passes.
