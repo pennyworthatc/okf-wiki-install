@@ -256,3 +256,22 @@ dependency to fresh installs. Pin record with tag/commit/SHA-256 in
 - Pending user review of the full diff; nothing committed. After approval:
   merge `phase5-quartz` → `main`, push, then install/enable the service and
   re-verify listener + leaks against the merged tree.
+
+### 2026-12-11 — Phase 5 close-out
+
+- User reviewed the worktree diff and approved. Committed on `phase5-quartz`
+  in three commits (`493d8d5` vendor, `4e89545` config/server/unit,
+  `f96a208` docs), merged fast-forward to `main` → `f96a208`, worktree and
+  branch removed.
+- Fresh install in the main checkout: `npm ci` (378 packages), rebuild
+  verified (17 files → 234 outputs, vault clean, leak check 0).
+- Service installed at `~/.config/systemd/user/okf-wiki-quartz.service`,
+  `enable --now` succeeded; serving `127.0.0.1:8080` only (verified via `ss`:
+  nothing bound on `ens3`/Tailscale addresses by this service). HTTP smoke
+  test through the service: pages 200; `/log.md`, `/raw/`, `/AGENTS.md`,
+  `/.okf-wiki/config.yaml`, traversal → 404.
+- **Push pending**: the user's `approvals.deny` rule (`*git push*:*`) blocks
+  the agent from pushing — by design. `main` @ `f96a208` is ahead of
+  `origin/main` by 4 commits; the user runs `git push origin main` manually.
+  Future phase close-outs should assume the same split: agent commits and
+  merges, user pushes.
