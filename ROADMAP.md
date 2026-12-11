@@ -9,7 +9,7 @@ Project history, plan, and operational log. README carries the short phase list 
 - Phase 2 — Initial vault bootstrap and reference ingestion — done
 - Phase 3 — Project documentation and handoff standard — done
 - Phase 4 — Curated knowledge workflow — done
-- Phase 5 — Quartz WebView — done on `phase5-quartz` (pending review/merge)
+- Phase 5 — Quartz WebView — done (merged, pushed, service active)
 - Phase 6 — Human editing and private sync (Obsidian, vault remote) — planned
 - Phase 7 — Infrastructure and remote access — planned
 - Phase 8 — Migration and routine maintenance — planned
@@ -275,3 +275,55 @@ dependency to fresh installs. Pin record with tag/commit/SHA-256 in
   `~/.hermes/config.yaml` (force-push/mirror/delete remain denied) and the
   agent pushed: `origin/main` = `main` @ `bcd95d7`. Normal `git push origin
   main` is now part of the standard close-out.
+
+### 2026-12-11 — Handoff checkpoint (Phase 5 closed → Phase 6 next)
+
+```text
+Project: OKF Wiki (installer + vault + Quartz WebView)
+Current date: 2026-12-11
+
+Installer:
+  branch: main
+  HEAD: see git log (push-policy docs commit after bcd95d7)
+  working tree: clean (quartz/node_modules/ untracked, gitignored)
+  remote status: origin/main in sync
+  new since Phase 4: quartz/ (vendored v5.5.0, PINNED.md, tools/serve.mjs),
+  packaging/okf-wiki-quartz.service, README §11 ops guide
+
+Vault:
+  branch: main
+  HEAD: 740dff6 (unchanged this phase — vault was read-only input)
+  working tree: clean
+  remote status: none (deliberate; Phase 6 decision)
+
+WebView service:
+  okf-wiki-quartz.service — systemd user unit, enabled, active
+  serves /opt/okf-wiki/okf-wiki-install/quartz/public on 127.0.0.1:8080 only
+  rebuild: npx quartz build -d /opt/okf-wiki/okf-wiki-vault -o public (no restart needed)
+  linger NOT enabled (boot-start without login needs: sudo loginctl enable-linger ubuntu)
+
+Completed in Phase 5:
+  - Quartz v5.5.0 vendored + pinned (tag, commit, tarball SHA-256 in quartz/PINNED.md)
+  - Curated-only build (raw/, log.md, AGENTS.md, .okf-wiki/, .obsidian/ excluded)
+  - Loopback-only serving verified (bind refusal, ss, HTTP battery, traversal 404s)
+  - Build/update/recovery documented (README §11)
+  - Push policy: normal git push whitelisted by user; force-push still denied
+
+Known limitations / accepted:
+  - curated→/raw/ provenance links are dead in the WebView (by decision)
+  - 5 curated/sources/ pages are TODO stubs (routine curation)
+  - Obsidian not configured; vault has no remote (both are Phase 6)
+
+Changes not yet committed: none
+
+Next recommended action:
+  - Phase 6 — Human editing and private synchronization:
+    Obsidian against the vault, private vault Git remote decision,
+    sync workflow + conflict handling, credentials outside the installer.
+
+Relevant files:
+  - README.md (§7 status, §11 Quartz ops, §12 next action)
+  - ROADMAP.md (Phase 5 plan + operational log + this checkpoint)
+  - quartz/PINNED.md, quartz/tools/README.md
+  - packaging/okf-wiki-quartz.service
+```

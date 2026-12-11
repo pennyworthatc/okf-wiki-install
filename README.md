@@ -285,7 +285,7 @@ This section records the state established during the current implementation ses
 - Branch: `main`
 - `main` head: see `git log` / `origin/main` (commit hashes change with each milestone; ROADMAP.md records them per phase).
 - `origin/main` was in sync at `56189ab` before the Phase 4 documentation commit, and at `a0f9084` before the Phase 5 work (Phase 4 close-out).
-- Working tree: Phase 5 developed on the `phase5-quartz` branch (worktree `/opt/okf-wiki/okf-wiki-install-phase5`); `main` itself stays clean until review and merge.
+- Working tree: clean. Phase 5 was developed on the `phase5-quartz` worktree branch, reviewed, merged (fast-forward) and the worktree removed.
 - Offline bootstrap and core CLI scripts are present.
 - The local OKF Wiki agent skill and reference implementations are present.
 - Quartz v5.5.0 is vendored at `quartz/` (see `quartz/PINNED.md` for the pin record; `quartz/tools/` holds the loopback-only static server; `packaging/` holds the systemd user unit).
@@ -339,7 +339,7 @@ The Pi and Hermes materials are reference implementations, not replacements for 
 | CLI workflows (status/search/lint/index/update/diff) | Exercised and verified on a scratch vault and on the real vault (Phase 4) |
 | Curated knowledge creation | Complete — 11 curated pages (6 knowledge pages + 5 source skeletons), lint clean |
 | Vault GitHub remote | Not configured |
-| Quartz WebView | Implemented on `phase5-quartz` (pending review/merge): v5.5.0 vendored, curated-only build verified, loopback-only serving verified; service not yet enabled (activates after merge) |
+| Quartz WebView | Implemented: v5.5.0 vendored at `quartz/`, curated-only build verified, `okf-wiki-quartz.service` user unit active on `127.0.0.1:8080` (loopback-only, verified) |
 | Obsidian integration | Not configured |
 | Tailscale access | Not configured |
 | Infrastructure repository and automation | Not created/configured |
@@ -408,7 +408,7 @@ Accepted as-is (documented, not defects to fix now): `search` has no ranking —
 
 ### Phase 5 — Quartz WebView
 
-**Status: Complete on `phase5-quartz` (pending review/merge)**
+**Status: Complete (merged to `main`, pushed, service active)**
 
 - Select and pin a Quartz version. — done (v5.5.0 vendored; see `quartz/PINNED.md`)
 - Configure a local, read-oriented view of the vault. — done (curated pages only; `raw/`, `log.md`, `AGENTS.md`, `.okf-wiki/`, `.obsidian/` excluded)
@@ -623,13 +623,17 @@ Lingering (start at boot without login): `sudo loginctl enable-linger ubuntu`
 
 ## 12. Immediate next action
 
-Phase 5 is complete on the `phase5-quartz` branch (worktree
-`/opt/okf-wiki/okf-wiki-install-phase5`), pending user review of the diff.
-After approval: merge to `main`, push, then install and enable the systemd
-user unit (§11.2) pointing at `/opt/okf-wiki/okf-wiki-install/quartz`.
+Phase 5 is closed: Quartz v5.5.0 vendored at `quartz/` (pin in
+`quartz/PINNED.md`), curated-only build verified against the vault (which
+stays untouched), `okf-wiki-quartz.service` systemd user unit enabled and
+serving `127.0.0.1:8080` only (verified: pages 200; raw/log/AGENTS/.okf-wiki
+and traversal attempts 404). Everything is merged and pushed; `origin/main`
+is in sync.
 
-The 5 `sources/` skeleton pages remain TODO stubs; filling them in is routine
-curation work that can happen in parallel with Phase 6.
+Next action: Phase 6 — Human editing and private synchronization (Obsidian
+against the vault, private vault Git remote, sync workflow, conflict
+handling). The 5 `sources/` skeleton pages remain TODO stubs; filling them in
+is routine curation that can happen in parallel with Phase 6.
 
 ---
 
