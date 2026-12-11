@@ -15,7 +15,7 @@ Markdown files are canonical. Git provides history, audit, and rollback.
 * `raw/` — immutable source material.
 * `curated/` — maintained knowledge derived from sources.
 * `curated/**/index.md` — navigation indexes for curated directories.
-* `.obsidian/` — optional Obsidian configuration.
+* `.obsidian/` — Obsidian configuration (committed scaffold; device-local state like `workspace.json` is excluded via `.obsidian/gitignore`).
 
 The curated hierarchy is flexible. Do not assume fixed category names.
 
@@ -200,6 +200,18 @@ Checks may include:
 Health checks report problems. They must not silently rewrite substantive knowledge.
 
 A contradiction is a valid knowledge state and is not automatically an error.
+
+### RESTORE
+
+Restore a vault from its Git remote (disaster recovery; `okf restore`).
+
+* Target absent + remote → `git clone`; absent without remote → fresh `INIT`.
+* Existing clone → fetch + fast-forward only. Never merges or rebases shared history.
+* Existing Git repo without origin → wire `origin` from `--remote`, then checkout.
+* Target exists, is not a Git repository, and is not empty → refuse.
+* Runs `LINT` on the restored vault and reports the Git state afterwards.
+* `--dry-run` prints the plan without changing anything.
+* `.okf-wiki/config.yaml` is machine-local (mode 600, gitignored): it is never restored from the remote and never synced. Re-create it per machine during BOOTSTRAP.
 
 ## Query-first behavior
 

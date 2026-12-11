@@ -236,6 +236,7 @@ The available subcommands reported by the CLI are:
 | `index` | Rebuild curated indexes |
 | `diff` | Show pending Git changes |
 | `lint` | Run health checks |
+| `restore` | Restore a vault from its Git remote (or fresh local) |
 
 General help:
 
@@ -273,7 +274,7 @@ The presence of a CLI command does not by itself mean that every workflow has be
 
 ## 7. Current project state
 
-**Last documented checkpoint: 2026-12-11**
+**Last documented checkpoint: 2026-12-11 (Phase 6 merged and pushed)**
 
 Detailed per-phase history, decisions, and operational incidents live in [`ROADMAP.md`](ROADMAP.md). This section lists status only.
 
@@ -285,7 +286,7 @@ This section records the state established during the current implementation ses
 - Branch: `main`
 - `main` head: see `git log` / `origin/main` (commit hashes change with each milestone; ROADMAP.md records them per phase).
 - `origin/main` was in sync at `56189ab` before the Phase 4 documentation commit, and at `a0f9084` before the Phase 5 work (Phase 4 close-out).
-- Working tree: clean. Phase 5 was developed on the `phase5-quartz` worktree branch, reviewed, merged (fast-forward) and the worktree removed.
+- Working tree: clean. Phase 5 was developed on the `phase5-quartz` worktree branch, reviewed, merged (fast-forward) and the worktree removed. Phase 6 followed the same convention on the `phase6-sync` worktree (`/opt/okf-wiki/okf-wiki-install-phase6`): reviewed, merged (fast-forward), worktree removed.
 - Offline bootstrap and core CLI scripts are present.
 - The local OKF Wiki agent skill and reference implementations are present.
 - Quartz v5.5.0 is vendored at `quartz/` (see `quartz/PINNED.md` for the pin record; `quartz/tools/` holds the loopback-only static server; `packaging/` holds the systemd user unit).
@@ -296,7 +297,7 @@ This section records the state established during the current implementation ses
 - Branch: `main`
 - Latest commit: see `git log` (Phase 4 commits: `801ac81` create curated pages, `64af07d` update, `29b3f4e` log, `740dff6` skeleton sources)
 - Working tree: clean after Phase 4. `lint` reports 0 problems across 11 pages.
-- No Git remote is configured.
+- Remote: private `pennyworthatc/okf-wiki-vault` on GitHub, added as `origin` in Phase 6; `main` pushed (at `740dff6`, then the Phase 6 scaffold commit; see ROADMAP.md). Created 2026-12-11 after leak gates.
 - Initial vault structure and agent instructions are present.
 - `.okf-wiki/config.yaml` has restrictive permissions (`600`).
 - Configuration keys `interests`, `contracts`, and `gates` exist but are intentionally unpopulated.
@@ -338,9 +339,9 @@ The Pi and Hermes materials are reference implementations, not replacements for 
 | Per-ingestion Git checkpoints | Verified |
 | CLI workflows (status/search/lint/index/update/diff) | Exercised and verified on a scratch vault and on the real vault (Phase 4) |
 | Curated knowledge creation | Complete — 11 curated pages (6 knowledge pages + 5 source skeletons), lint clean |
-| Vault GitHub remote | Not configured |
+| Vault GitHub remote | Implemented — private `pennyworthatc/okf-wiki-vault`, `origin` of the vault, `main` pushed (Phase 6) |
 | Quartz WebView | Implemented: v5.5.0 vendored at `quartz/`, curated-only build verified, `okf-wiki-quartz.service` user unit active on `127.0.0.1:8080` (loopback-only, verified) |
-| Obsidian integration | Not configured |
+| Obsidian integration | Partial — committed `.obsidian/` scaffold in the vault; desktop app is user-side (Phase 6) |
 | Tailscale access | Not configured |
 | Infrastructure repository and automation | Not created/configured |
 | Existing knowledge-base migration | Not started |
@@ -418,13 +419,14 @@ Accepted as-is (documented, not defects to fix now): `search` has no ranking —
 
 ### Phase 6 — Human editing and private synchronization
 
-**Status: Pending**
+**Status: Complete (merged to `main`, pushed)**
 
-- Configure Obsidian against the vault.
-- Decide and document the private vault GitHub remote.
-- Establish a safe synchronization workflow.
-- Verify conflict handling and recovery.
-- Keep credentials outside the public installer.
+- Configure Obsidian against the vault. — done (committed `.obsidian/` scaffold: core plugins, safe defaults; device-local state gitignored inside `.obsidian/`)
+- Decide and document the private vault GitHub remote. — done (private `pennyworthatc/okf-wiki-vault`; created and `main` pushed 2026-12-11 after leak gates)
+- Establish a safe synchronization workflow. — done (§12; private remote is the sync hub, single remote, two-writer rules)
+- Verify conflict handling and recovery. — done (`okf restore` verified across clone/update/fresh/no-origin/refusal paths; `--ff-only` only; divergence simulation refused; scratch copies only)
+- Keep credentials outside the public installer. — done (remote auth rides the machine's gh credential helper; nothing credential-shaped in the installer or vault)
+- Rebuild-anywhere capability. — done (`okf restore` subcommand: clone from private remote, or fresh local vault without one; lint-verified; §12.4)
 
 ### Phase 7 — Infrastructure and remote access
 
@@ -621,19 +623,86 @@ Lingering (start at boot without login): `sudo loginctl enable-linger ubuntu`
   upstream as preview-only. The static server + rebuild flow (§11.1–11.2) is
   the supported path.
 
-## 12. Immediate next action
+## 12. Human editing and synchronization (Obsidian, private remote)
 
-Phase 5 is closed: Quartz v5.5.0 vendored at `quartz/` (pin in
-`quartz/PINNED.md`), curated-only build verified against the vault (which
-stays untouched), `okf-wiki-quartz.service` systemd user unit enabled and
-serving `127.0.0.1:8080` only (verified: pages 200; raw/log/AGENTS/.okf-wiki
-and traversal attempts 404). Everything is merged and pushed; `origin/main`
-is in sync.
+The vault is the canonical knowledge. Humans edit it in Obsidian; agents edit
+it through the CLI; Git synchronizes both. The private GitHub repository is
+the durable copy: if the machine dies, the knowledge base is rebuilt from it.
 
-Next action: Phase 6 — Human editing and private synchronization (Obsidian
-against the vault, private vault Git remote, sync workflow, conflict
-handling). The 5 `sources/` skeleton pages remain TODO stubs; filling them in
-is routine curation that can happen in parallel with Phase 6.
+### 12.1 Layout and sync model
+
+- Vault: `/opt/okf-wiki/okf-wiki-vault` (this machine), `origin` =
+  `https://github.com/pennyworthatc/okf-wiki-vault` (**private**).
+- The private remote is the single synchronization point and the backup of
+  record. One remote, two writers (human in Obsidian, agent via CLI).
+- `.okf-wiki/config.yaml` is machine-local (mode 600, gitignored): it is
+  never committed, never restored, never synced. Recreate it per machine.
+- `.obsidian/` is committed except for device-local state, which
+  `.obsidian/gitignore` lists (`workspace.json`, `cache/`) — keep that list
+  updated per device if new state files appear.
+
+### 12.2 Daily editing rules (both writers)
+
+1. Before editing: `git -C <vault> pull --ff-only` (or `okf restore`).
+2. Edits in Obsidian are ordinary Markdown; commit small and descriptive.
+3. Before pushing: `okf lint` must pass; `okf index` if pages were added.
+4. Push with normal `git push` only. Never force-push, never rebase shared
+   history, never rewrite `main`.
+5. If a pull is not a fast-forward, STOP: two writers diverged. Resolve the
+   conflict deliberately (inspect both sides, keep provenance), then commit
+   the resolution as its own `merge:` commit. Do not pick a side silently.
+
+### 12.3 Obsidian on a desktop
+
+1. Install Obsidian and clone the vault:
+   `git clone https://github.com/pennyworthatc/okf-wiki-vault`.
+2. Obsidian → *Open folder as vault* → the cloned folder. The committed
+   `.obsidian/` scaffold supplies safe defaults (core plugins only, no
+   community plugins, no telemetry-ish settings).
+3. The vault ships a `.okf-wiki/skill` symlink and expects the installer
+   nearby for agent tooling; cloning `okf-wiki-install` next to the vault
+   restores the full setup (or run the installer's bootstrap).
+4. Recommended community-plugin policy: none. If you later add plugins,
+   their config lands in `.obsidian/` — review before committing.
+
+### 12.4 Disaster recovery — rebuild anywhere
+
+On a new machine (or this one, after loss), with Git and Python 3:
+
+```bash
+git clone https://github.com/pennyworthatc/okf-wiki-install /opt/okf-wiki/okf-wiki-install
+python3 /opt/okf-wiki/okf-wiki-install/skills/okf-wiki/scripts/okf.py \
+  restore --remote https://github.com/pennyworthatc/okf-wiki-vault.git \
+  /opt/okf-wiki/okf-wiki-vault
+```
+
+`okf restore` clones the private vault remote, verifies the checkout with
+`okf lint`, and prints the Git state. Without a remote it creates a fresh
+local vault instead. It never merges non-fast-forward state and refuses to
+touch a non-Git directory that is not empty. Private configuration
+(`.okf-wiki/config.yaml`) is not part of the remote and must be recreated
+locally.
+
+### 12.5 What is intentionally out of scope
+
+Real-time sync services (Obsidian Sync, Syncthing), mobile, and public
+publishing are not part of this design: Git through the private remote is
+the only synchronization channel, and the Quartz WebView remains
+loopback-only (§11). Publishing the wiki is a separate decision.
+
+## 13. Immediate next action
+
+Phase 6 is closed: private vault remote `pennyworthatc/okf-wiki-vault`
+created and pushed (leak gates passed), `okf restore` added and verified
+across clone/update/fresh/no-origin/refusal paths on scratch copies,
+`.obsidian/` scaffold committed to the vault, sync and disaster-recovery
+procedures documented in §12. Installer merged to `main` and pushed; the
+worktree and branch were removed.
+
+Next action: Phase 7 — Infrastructure and remote access (`okf-wiki-infra`,
+server automation, Tailscale, encrypted backups, restore drills). The 5
+`sources/` skeleton pages remain TODO stubs; filling them in is routine
+curation that can happen in parallel.
 
 ---
 

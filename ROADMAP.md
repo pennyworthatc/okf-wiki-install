@@ -10,7 +10,7 @@ Project history, plan, and operational log. README carries the short phase list 
 - Phase 3 — Project documentation and handoff standard — done
 - Phase 4 — Curated knowledge workflow — done
 - Phase 5 — Quartz WebView — done (merged, pushed, service active)
-- Phase 6 — Human editing and private sync (Obsidian, vault remote) — planned
+- Phase 6 — Human editing and private sync (Obsidian, vault remote) — implemented on `phase6-sync` worktree, review pending (vault remote already pushed)
 - Phase 7 — Infrastructure and remote access — planned
 - Phase 8 — Migration and routine maintenance — planned
 
@@ -192,6 +192,113 @@ existing `references/` pattern of vendoring upstream code; offline-capable;
 MIT license preserved) rather than a git submodule, which would add a network
 dependency to fresh installs. Pin record with tag/commit/SHA-256 in
 `quartz/PINNED.md`.
+
+## Phase 6 plan (approved 2026-12-11, with amendments)
+
+Scope: human editing and private synchronization — make the knowledge base
+rebuildable on any machine and sync-ready between human (Obsidian) and
+agent (CLI) writers.
+
+User decisions / amendments (from plan review):
+
+- Original motivation: a previous personal knowledge base was lost when the
+  machine died. The installer must allow rebuilding the knowledge base on a
+  new setup with "an easy connection to GitHub": clone the installer, pull
+  the vault. Headless-only GUI automation is out; the Obsidian/desktop path
+  stays as an optional, documented setup for a future desktop install.
+- Vault remote: create **private** `pennyworthatc/okf-wiki-vault` on GitHub
+  and push `main` (user approved explicitly).
+- `.obsidian/` scaffold: minimal defaults, **committed** to the vault so a
+  desktop clone opens ready-to-use (user approved).
+- The `OBSIDIAN_*` variables in `~/.hermes/.env` (stale: they point at the
+  empty `/home/ubuntu/obsidian-vault`, not the OKF vault) are left alone
+  this phase, per user decision.
+- Workflow: work in a git worktree (`phase6-sync` at
+  `/opt/okf-wiki/okf-wiki-install-phase6`), uncommitted, and present the
+  diff for review before any merge/commit/push — same convention as
+  Phase 5. (The vault remote creation/push was explicitly approved as part
+  of the plan, so it happened before the worktree review.)
+- New installer capability `okf restore` ships following the standing
+  pattern: `okf.py` subcommand + `okf_restore.py` + scratch-vault
+  verification + README/SKILL.md updates + ROADMAP entry.
+
+## Operational log (Phase 6)
+
+### 2026-12-11 — Private vault remote created and pushed
+
+- Leak gates checked before push, all passed:
+  1. only `.okf-wiki/skill` tracked under `.okf-wiki/` (config.yaml never
+     committed in any commit — verified via `git log --all --name-only`);
+  2. `git check-ignore -v` confirms `.okf-wiki/config.yaml` ignored;
+  3. working tree clean;
+  4. no credential-named files anywhere in history;
+  5. push `main` → new private repo; 6. remote state verified:
+     `ls-remote` HEAD = `740dff6`, `gh api` confirms `private: true`,
+     default branch `main`.
+- `gh repo create okf-wiki-vault --private`; visibility verified
+  `PRIVATE`. Auth rides the existing gh credential helper; nothing
+  credential-shaped was written to either repository.
+- Vault `origin` = `https://github.com/pennyworthatc/okf-wiki-vault.git`;
+  `main` pushed and tracking. This is the backup of record and the single
+  synchronization point.
+
+### 2026-12-11 — `okf restore` implemented and verified
+
+- New `skills/okf-wiki/scripts/okf_restore.py`, wired as `okf restore`
+  (`SUBCOMMAND_MAP` + HELP). Stdlib only, follows `okf_status.py` patterns.
+- Behavior: absent target + remote → `git clone`; absent/empty target
+  without remote → fresh `okf_init.py`; empty dir + remote → init + fetch +
+  `checkout -B main origin/main`; existing clone → `fetch --prune` +
+  `merge --ff-only` (falls back to `checkout -B` only when no upstream);
+  repo without origin → wire `origin` from `--remote` then checkout.
+  Refuses: non-git non-empty target; missing git binary; non-ff state is
+  left to the user (merge step fails, nothing forced). `--dry-run` prints
+  the plan. Ends with `okf lint` on the restored vault + Git status +
+  desktop next-steps guidance.
+- Verified on `/tmp` scratch targets only (real vault untouched):
+  help listing; dry-run (no writes); refusal of non-git non-empty; full
+  clone from the real private remote → 11 pages, lint 0 problems,
+  `main...origin/main`, content byte-identical to the live vault except the
+  gitignored machine-local `config.yaml` (exactly right); update path
+  (no-op ff); fresh no-remote init; empty-dir fetch path; repo-without-
+  origin rewire; divergence refusal observed (hint: "Diverging branches
+  can't be fast-forwarded"). Scratch copies deleted afterwards.
+
+### 2026-12-11 — Obsidian scaffold staged in the vault (uncommitted)
+
+- `.obsidian/app.json` — safe editing defaults (link auto-update, new-file
+  in current folder, attachments folder, line numbers, no delete prompt).
+- `.obsidian/appearance.json` — base font size only.
+- `.obsidian/core-plugins.json` — core plugins only, no community plugins.
+- `.obsidian/gitignore` — device-local state never to commit
+  (`workspace.json`, `workspace-mobile.json`, `cache/`).
+- No device state files were created (Obsidian has never run here).
+- Leak check: `quartz.config.yaml` already lists `.obsidian` in
+  `ignorePatterns`, so the scaffold cannot reach the WebView build.
+- Committed after user review as vault `0663426` and pushed to the private
+  remote (`740dff6..0663426 main -> main`; verified via `ls-remote`).
+
+### 2026-12-11 — Documentation (on the worktree)
+
+- README: CLI table gains `restore`; §7.1/§7.2/§7.4 status (remote
+  implemented, Obsidian partial, worktree note); Phase 6 marked complete
+  pending review; new §12 "Human editing and synchronization" (layout/sync
+  model, daily editing rules, desktop Obsidian setup, disaster-recovery
+  procedure, out-of-scope note); former §12 next-action renumbered §13.
+- SKILL.md: RESTORE operation section added; `.obsidian/` documented in
+  Structure.
+- ROADMAP: this plan + log.
+
+### 2026-12-11 — Phase 6 close-out
+
+- User reviewed the worktree diff and approved. Committed on `phase6-sync`,
+  merged fast-forward to `main`, pushed to `origin/main`, worktree and
+  branch removed (same convention as Phase 5).
+- Vault scaffold committed as `0663426` and pushed before the installer
+  merge so its hash is recorded here.
+- Final state: installer `main` pushed with `okf restore` + docs; vault
+  `main` = `0663426` on private `origin`; lint 0 problems across 11 pages;
+  no scratch copies left behind.
 
 ## Operational log (Phase 5)
 
