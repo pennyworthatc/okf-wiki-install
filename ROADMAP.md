@@ -270,8 +270,8 @@ dependency to fresh installs. Pin record with tag/commit/SHA-256 in
   nothing bound on `ens3`/Tailscale addresses by this service). HTTP smoke
   test through the service: pages 200; `/log.md`, `/raw/`, `/AGENTS.md`,
   `/.okf-wiki/config.yaml`, traversal → 404.
-- **Push pending**: the user's `approvals.deny` rule (`*git push*:*`) blocks
-  the agent from pushing — by design. `main` @ `f96a208` is ahead of
-  `origin/main` by 4 commits; the user runs `git push origin main` manually.
-  Future phase close-outs should assume the same split: agent commits and
-  merges, user pushes.
+- **Push**: initially blocked by the user's `approvals.deny` rule
+  (`*git push*:*`). The user then whitelisted normal pushes in
+  `~/.hermes/config.yaml` (force-push/mirror/delete remain denied) and the
+  agent pushed: `origin/main` = `main` @ `bcd95d7`. Normal `git push origin
+  main` is now part of the standard close-out.
