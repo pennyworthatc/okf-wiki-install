@@ -262,6 +262,7 @@ The presence of a CLI command does not by itself mean that every workflow has be
 - Local operation must not depend on GitHub, Obsidian, or Tailscale.
 - Optional integrations must not become prerequisites for the offline core.
 - Secrets must not be stored in public repositories.
+- The WebView serves a built subset (curated pages only) of the vault, on loopback only. The vault directory itself is never served or modified by the WebView.
 - Personal configuration belongs in the private vault or private infrastructure, as appropriate.
 - Configuration files containing private information must have restrictive permissions.
 - Agents may act autonomously only within the authorization and safety boundaries established by the user.
@@ -272,7 +273,7 @@ The presence of a CLI command does not by itself mean that every workflow has be
 
 ## 7. Current project state
 
-**Last documented checkpoint: 2026-12-10**
+**Last documented checkpoint: 2026-12-11**
 
 Detailed per-phase history, decisions, and operational incidents live in [`ROADMAP.md`](ROADMAP.md). This section lists status only.
 
@@ -283,10 +284,11 @@ This section records the state established during the current implementation ses
 - Repository: `pennyworthatc/okf-wiki-install`
 - Branch: `main`
 - `main` head: see `git log` / `origin/main` (commit hashes change with each milestone; ROADMAP.md records them per phase).
-- `origin/main` was in sync at `56189ab` before the Phase 4 documentation commit.
-- Working tree: clean at the last check, apart from the untracked `graphify-out/` directory, which is now gitignored.
+- `origin/main` was in sync at `56189ab` before the Phase 4 documentation commit, and at `a0f9084` before the Phase 5 work (Phase 4 close-out).
+- Working tree: Phase 5 developed on the `phase5-quartz` branch (worktree `/opt/okf-wiki/okf-wiki-install-phase5`); `main` itself stays clean until review and merge.
 - Offline bootstrap and core CLI scripts are present.
 - The local OKF Wiki agent skill and reference implementations are present.
+- Quartz v5.5.0 is vendored at `quartz/` (see `quartz/PINNED.md` for the pin record; `quartz/tools/` holds the loopback-only static server; `packaging/` holds the systemd user unit).
 
 ### 7.2 Vault repository
 
@@ -337,7 +339,7 @@ The Pi and Hermes materials are reference implementations, not replacements for 
 | CLI workflows (status/search/lint/index/update/diff) | Exercised and verified on a scratch vault and on the real vault (Phase 4) |
 | Curated knowledge creation | Complete — 11 curated pages (6 knowledge pages + 5 source skeletons), lint clean |
 | Vault GitHub remote | Not configured |
-| Quartz WebView | Not installed |
+| Quartz WebView | Implemented on `phase5-quartz` (pending review/merge): v5.5.0 vendored, curated-only build verified, loopback-only serving verified; service not yet enabled (activates after merge) |
 | Obsidian integration | Not configured |
 | Tailscale access | Not configured |
 | Infrastructure repository and automation | Not created/configured |
@@ -406,13 +408,13 @@ Accepted as-is (documented, not defects to fix now): `search` has no ranking —
 
 ### Phase 5 — Quartz WebView
 
-**Status: Pending**
+**Status: Complete on `phase5-quartz` (pending review/merge)**
 
-- Select and pin a Quartz version.
-- Configure a local, read-oriented view of the vault.
-- Keep the Markdown vault as the canonical source.
-- Verify that the WebView does not expose the vault publicly.
-- Document build, update, and recovery procedures.
+- Select and pin a Quartz version. — done (v5.5.0 vendored; see `quartz/PINNED.md`)
+- Configure a local, read-oriented view of the vault. — done (curated pages only; `raw/`, `log.md`, `AGENTS.md`, `.okf-wiki/`, `.obsidian/` excluded)
+- Keep the Markdown vault as the canonical source. — done (build reads the vault read-only; `git status` stays clean; verified)
+- Verify that the WebView does not expose the vault publicly. — done (loopback-only listener; leak audit of `public/` clean; non-loopback bind refused by the server; see §11 for procedures)
+- Document build, update, and recovery procedures. — done (§11 below; `quartz/PINNED.md`, `quartz/tools/README.md`, `packaging/okf-wiki-quartz.service`)
 
 ### Phase 6 — Human editing and private synchronization
 
@@ -544,11 +546,90 @@ Do not use destructive commands such as `reset --hard`, `clean -fd`, or recursiv
 
 Vault and infrastructure repositories are private assets. Their remotes, backup destinations, and access controls must be explicitly configured and verified before synchronization or deployment.
 
-## 11. Immediate next action
+## 11. Quartz WebView operations (build / update / recover)
 
-Phase 4 is complete: curated pages are authored, provenance conventions are exercised, the core CLI paths are verified end to end, and the known CLI/lint gaps are closed or explicitly accepted (see ROADMAP.md). The vault currently holds 11 curated pages; `okf lint` is clean.
+The WebView is a built static copy of the *curated* vault pages, regenerated
+from the vault on demand. The vault remains canonical; the build output is
+disposable. Serving is loopback-only; access from another machine is via SSH
+tunnel (`ssh -L 8080:127.0.0.1:8080 <server>`) — never expose the port
+publicly.
 
-Next action: Phase 5 — Quartz WebView. It should follow only now that the vault's basic knowledge operations, provenance, indexing, and health checks have been tested. Note that the 5 `sources/` skeleton pages are still TODO stubs; filling them in is routine curation work that can happen in parallel with Phase 5 or before it.
+Paths (after merge to `main`; in the review worktree substitute
+`/opt/okf-wiki/okf-wiki-install-phase5/`):
+
+- Quartz: `/opt/okf-wiki/okf-wiki-install/quartz` (vendored v5.5.0, `PINNED.md`)
+- Content source: `/opt/okf-wiki/okf-wiki-vault` (read-only input, never written)
+- Build output: `quartz/public/` (gitignored, disposable)
+- Service unit: `packaging/okf-wiki-quartz.service` (systemd **user** unit)
+
+### 11.1 Rebuild after vault changes
+
+```bash
+cd /opt/okf-wiki/okf-wiki-install/quartz
+npx quartz build -d /opt/okf-wiki/okf-wiki-vault -o public
+```
+
+The running service serves `public/` from disk, so new content appears
+immediately after a rebuild — no restart needed. Rebuild is atomic enough for
+single-user use; if it is interrupted, simply rebuild.
+
+### 11.2 Service management (after Phase 5 merge)
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp packaging/okf-wiki-quartz.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now okf-wiki-quartz.service
+systemctl --user status okf-wiki-quartz.service --no-pager
+```
+
+The service runs `quartz/tools/serve.mjs` bound to `127.0.0.1:8080`. Verify
+exposure after any change:
+
+```bash
+ss -ltnp | grep 8080   # must show 127.0.0.1:8080 only
+```
+
+Lingering (start at boot without login): `sudo loginctl enable-linger ubuntu`
+— opt-in, not enabled by this project.
+
+### 11.3 Recovery
+
+- **Corrupt/missing build output:** delete `quartz/public/` and rebuild
+  (§11.1). Nothing else is affected.
+- **Broken Quartz install:** re-run `npm ci` in `quartz/`; if the vendored
+  tree itself is damaged, restore `quartz/` (minus our files:
+  `quartz.config.yaml`, `PINNED.md`, `tools/`) from the pin record in
+  `quartz/PINNED.md` and re-apply the config, then `npm ci` and rebuild.
+- **Bad config change:** `quartz.config.yaml` is versioned in Git; revert it
+  with Git and rebuild. `quartz.config.default.yaml` (upstream) stays
+  unmodified.
+- **Service fails to start:** `journalctl --user -u okf-wiki-quartz.service`
+  for logs. The server refuses non-loopback binds by design; check that
+  `OKF_QUARTZ_HOST` is unset or loopback.
+- **Privacy re-check after any change:** confirm `public/` contains no
+  `raw/`, `log.md`, `AGENTS*`, `.okf-wiki/`, `.obsidian/` content and that the
+  listener is loopback-only (§11.2).
+
+### 11.4 Known limitations (accepted)
+
+- Curated pages cite provenance as `/raw/...` paths; those links are
+  intentionally dead in the WebView (raw sources are excluded by decision).
+- `localhost` remains in a few tag/theme strings generated by Quartz; harmless
+  for a loopback-only site.
+- `--serve` (Quartz dev server) is not used in production; it is documented by
+  upstream as preview-only. The static server + rebuild flow (§11.1–11.2) is
+  the supported path.
+
+## 12. Immediate next action
+
+Phase 5 is complete on the `phase5-quartz` branch (worktree
+`/opt/okf-wiki/okf-wiki-install-phase5`), pending user review of the diff.
+After approval: merge to `main`, push, then install and enable the systemd
+user unit (§11.2) pointing at `/opt/okf-wiki/okf-wiki-install/quartz`.
+
+The 5 `sources/` skeleton pages remain TODO stubs; filling them in is routine
+curation work that can happen in parallel with Phase 6.
 
 ---
 

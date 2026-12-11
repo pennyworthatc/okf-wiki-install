@@ -9,7 +9,7 @@ Project history, plan, and operational log. README carries the short phase list 
 - Phase 2 — Initial vault bootstrap and reference ingestion — done
 - Phase 3 — Project documentation and handoff standard — done
 - Phase 4 — Curated knowledge workflow — done
-- Phase 5 — Quartz WebView — planned
+- Phase 5 — Quartz WebView — done on `phase5-quartz` (pending review/merge)
 - Phase 6 — Human editing and private sync (Obsidian, vault remote) — planned
 - Phase 7 — Infrastructure and remote access — planned
 - Phase 8 — Migration and routine maintenance — planned
@@ -169,3 +169,90 @@ Accepted as-is (recorded, not defects):
 - 5 skeleton source pages are TODO stubs; filling them in is routine curation, not Phase 4 scope.
 
 Out of scope / next: Phase 5 (Quartz WebView). Vault still has no git remote.
+
+## Phase 5 plan (approved 2026-12-11, with amendments)
+
+Scope: vendored Quartz WebView inside the installer repository, built read-only
+from the vault, served loopback-only.
+
+User decisions / amendments:
+- Quartz lives as a subfolder of the installer repo (`quartz/`), not a separate
+  top-level directory — "I want the installer to include the quartz
+  installation".
+- Develop in a separate git worktree; show the diff for review before any
+  commit.
+- Serving: persistent systemd **user** service on `127.0.0.1:8080`.
+- Content: **curated only** — exclude `raw/` and `log.md` from the build (in
+  addition to `.okf-wiki/`, `.git/`, `.obsidian/`, `AGENTS.md`).
+- Service activates only after merge to `main` (unit points at the main
+  checkout path, not the worktree).
+
+Vendoring decision: full source tarball vendored at `quartz/` (matches the
+existing `references/` pattern of vendoring upstream code; offline-capable;
+MIT license preserved) rather than a git submodule, which would add a network
+dependency to fresh installs. Pin record with tag/commit/SHA-256 in
+`quartz/PINNED.md`.
+
+## Operational log (Phase 5)
+
+### 2026-12-11 — Setup and pin
+
+- Worktree `phase5-quartz` created from `main` @ `a0f9084` at
+  `/opt/okf-wiki/okf-wiki-install-phase5`.
+- Quartz v5.5.0 tarball downloaded from
+  `codeload.github.com/jackyzha0/quartz/tar.gz/refs/tags/v5.5.0`
+  (SHA-256 `165c81c3…7c48`, verified before extraction) and vendored to
+  `quartz/` (18.9 MB source; tag commit `ec55051880c91264d6fa1627448aee2d827b83e8`).
+- npm note: the `quartz` package on npm is an abandoned 0.0.1 placeholder —
+  installs must come from the GitHub tag, never `npm install quartz`.
+- `npm ci`: 378 packages. npm's `allowScripts` policy deferred install scripts
+  for `esbuild` and `@parcel/watcher`; verified harmless (esbuild binary
+  loads and runs; neither is needed for the offline build path).
+
+### 2026-12-11 — Configuration and build
+
+- `quartz.config.yaml` (extends the unmodified upstream default):
+  `pageTitle: OKF Wiki`, `baseUrl: localhost:8080`, `analytics: null`,
+  `publishAssets: referenced`, `ignorePatterns` += `.git`, `.okf-wiki`,
+  `raw`, `raw/**`, `log.md`, `AGENTS.md`, sitemap/RSS off, cname plugin off.
+- First build exposed two leaks, both fixed and re-verified absent:
+  `AGENTS.html` (agent instructions are internal) and `CNAME` containing
+  `localhost` (from the default-enabled cname plugin).
+- Build verified: 17 vault Markdown files in → 234 files out; exit 0;
+  vault `git status` clean before and after (vault is read-only input).
+- The 14 "links to pages not on the site" are curated→`/raw/...` provenance
+  links — expected consequence of the curated-only decision, accepted.
+
+### 2026-12-11 — Serving and exposure verification
+
+- `quartz/tools/serve.mjs`: dependency-free static server. Refuses
+  non-loopback `OKF_QUARTZ_HOST` values at startup (verified: `0.0.0.0` →
+  refused, exit 1). Resolves only under the served root; `..` traversal and
+  encoded traversal return 404.
+- HTTP verification (server under a transient `systemd-run --user` unit,
+  127.0.0.1:8099): `/`, curated concept/source pages, `/tags` → 200;
+  `HEAD` → 200; `/raw/...`, `/log.md`, `/AGENTS.md`, `/AGENTS.html`,
+  `/CNAME`, `/.okf-wiki/config.yaml`, nonexistent paths, plain and encoded
+  `..` traversal → 404. Listener bound to `127.0.0.1` only.
+- File-level leak audit of `public/`: no config/log/raw/okf-wiki/obsidian
+  content (the `tags/raw.html` page is Quartz's tag index for the `#raw`
+  tag used by curated pages, not raw source content — verified by content
+  grep).
+- Process-management incident: the test server was repeatedly launched in the
+  foreground and killed by the tool timeout (exit 124), which is a
+  long-running-process misuse, not a Quartz failure; diagnosed in the user's
+  log review, corrected by running the server under `systemd-run`/background
+  and probing in separate calls. Recorded so the pattern isn't repeated.
+
+### 2026-12-11 — Docs and review state
+
+- README: design principle added (loopback-only, vault never served/written),
+  §7.1/§7.4 status, Phase 5 marked done on branch, new §11 operations
+  (build/update/recover/service), §12 next action.
+- `quartz/PINNED.md`, `quartz/tools/README.md`,
+  `packaging/okf-wiki-quartz.service` (unit paths point at the post-merge
+  location `/opt/okf-wiki/okf-wiki-install/quartz`; intentionally not
+  installed while work is on the branch).
+- Pending user review of the full diff; nothing committed. After approval:
+  merge `phase5-quartz` → `main`, push, then install/enable the service and
+  re-verify listener + leaks against the merged tree.
