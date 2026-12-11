@@ -1,0 +1,17 @@
+# Vendored from Quartz v5.5.0 upstream, with one deviation:
+# upstream ignores `.gitignore` itself, which dropped this file from our
+# vendoring (see PINNED.md). The self-ignore line is removed here so the
+# ignore rules are actually tracked and shipped with the installer.
+.DS_Store
+node_modules
+public
+prof
+tsconfig.tsbuildinfo
+.obsidian
+.quartz-cache
+private/
+.replit
+replit.nix
+.quartz/
+quartz/cli/tui/dist/
+.turbo/
