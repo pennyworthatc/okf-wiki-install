@@ -343,7 +343,7 @@ The Pi and Hermes materials are reference implementations, not replacements for 
 | Vault GitHub remote | Implemented — private `pennyworthatc/okf-wiki-vault`, `origin` of the vault, `main` pushed (Phase 6) |
 | Quartz WebView | Implemented: v5.5.0 vendored at `quartz/`, curated-only build verified, `okf-wiki-quartz.service` user unit active on `127.0.0.1:8080` (loopback-only, verified) |
 | Obsidian integration | Partial — committed `.obsidian/` scaffold in the vault; desktop app is user-side (Phase 6) |
-| Tailscale access | Implemented — `tailscale serve` publishes the loopback WebView (HTTPS, tailnet-only) at `https://instance-20260909-1414.tail5f80cd.ts.net`; leak battery re-verified through the proxy (Phase 7) |
+| Tailscale access | Implemented — `tailscale serve` publishes the loopback WebView (HTTPS, tailnet-only) at `https://<node>.ts.net` (actual hostname redacted from this public repo; see the private infra repo); leak battery re-verified through the proxy (Phase 7) |
 | Infrastructure repository and automation | Implemented — private `pennyworthatc/okf-wiki-infra` (bootstrap, backups, key material) + private `pennyworthatc/okf-wiki-backups` (encrypted archives); nightly `okf-backup.timer` active; restore drill passed (Phase 7) |
 | Existing knowledge-base migration | Complete — legacy private `pennyworthatc/llm-wiki` migrated via `okf migrate` (9 raw sources + 12 curated pages + 11 source skeletons curated; lint 0 across 34 pages) |
 | Scheduled health checks | Implemented — weekly `okf-health.timer` (lint, index-drift, backup decrypt spot-check; Saturdays 04:00 UTC) + Telegram watcher cronjob |
@@ -753,7 +753,7 @@ The WebView keeps its loopback-only bind (§11). Tailnet members get HTTPS:
 
 ```bash
 sudo tailscale serve --bg --https=443 http://127.0.0.1:8080
-# → https://instance-20260909-1414.tail5f80cd.ts.net/   (tailnet only)
+# → https://<node>.ts.net/   (tailnet only; hostname = `tailscale dns status`)
 ```
 
 Verified through the proxy: pages 200; `/log.md`, `/raw/...`,

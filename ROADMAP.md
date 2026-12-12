@@ -327,8 +327,8 @@ User decisions / amendments (from plan review):
 
 ### 2026-12-12 — Environment scout
 
-- Tailscale 1.104.6 present + authenticated: self = `instance-20260909-1414`
-  (100.71.239.18), MagicDNS `tail5f80cd.ts.net`, desktop node on same
+- Tailscale 1.104.6 present + authenticated: self = `<node>` (hostname redacted from this public repo;
+  100.x CGNAT IP), MagicDNS `<tailnet>.ts.net`, desktop node on same
   tailnet; `tailscale serve` had no config.
 - No age/restic/rclone; `age` 1.2.1 in apt (installed). No crontab binary —
   systemd **user** timers are the scheduler; linger already enabled
@@ -382,7 +382,7 @@ User decisions / amendments (from plan review):
 ### 2026-12-12 — Tailscale serve (live)
 
 - `sudo tailscale serve --bg --https=443 http://127.0.0.1:8080` →
-  `https://instance-20260909-1414.tail5f80cd.ts.net/` (tailnet only).
+  `https://<node>.ts.net/` (tailnet only; hostname redacted from this public repo).
 - Leak battery re-run THROUGH the proxy: `/` and a curated page → 200;
   `/log.md`, `/raw/…`, `/.okf-wiki/config.yaml`, encoded traversal → 404.
 - `ss` re-check: quartz still binds `127.0.0.1:8080` only — the tailnet
