@@ -583,6 +583,15 @@ this rebuild automatically whenever a push or pull updates `origin/main`
 the push; the log is at `~/.local/state/okf-webview/rebuild.log` and the
 weekly health check (§15.3) re-verifies the WebView end to end.
 
+**Knowledge graph rebuilds:** the same hook also refreshes a graphify
+knowledge graph of the vault (`graphify-out/graph.json`, gitignored) via
+`graphify update <vault> --force` — deterministic extraction, no LLM,
+~3 s incremental (only changed files re-extracted). Agents query it
+*before* reading pages for the peek-first subjects listed in the vault's
+`AGENTS.md` (`graphify query|path|explain|section --graph
+<vault>/graphify-out/graph.json`). Manual refresh:
+`graphify update /opt/okf-wiki/okf-wiki-vault --force`.
+
 ### 11.2 Service management (after Phase 5 merge)
 
 ```bash
