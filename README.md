@@ -237,6 +237,7 @@ The available subcommands reported by the CLI are:
 | `diff` | Show pending Git changes |
 | `lint` | Run health checks |
 | `restore` | Restore a vault from its Git remote (or fresh local) |
+| `migrate` | Inventory (then, on approval) migrate an explicit legacy knowledge base |
 
 General help:
 
@@ -274,7 +275,7 @@ The presence of a CLI command does not by itself mean that every workflow has be
 
 ## 7. Current project state
 
-**Last documented checkpoint: 2026-12-12 (Phase 7 merged and pushed)**
+**Last documented checkpoint: 2026-12-12 (Phase 8 merged and pushed — roadmap Phases 0–8 executed)**
 
 Detailed per-phase history, decisions, and operational incidents live in [`ROADMAP.md`](ROADMAP.md). This section lists status only.
 
@@ -344,8 +345,8 @@ The Pi and Hermes materials are reference implementations, not replacements for 
 | Obsidian integration | Partial — committed `.obsidian/` scaffold in the vault; desktop app is user-side (Phase 6) |
 | Tailscale access | Implemented — `tailscale serve` publishes the loopback WebView (HTTPS, tailnet-only) at `https://instance-20260909-1414.tail5f80cd.ts.net`; leak battery re-verified through the proxy (Phase 7) |
 | Infrastructure repository and automation | Implemented — private `pennyworthatc/okf-wiki-infra` (bootstrap, backups, key material) + private `pennyworthatc/okf-wiki-backups` (encrypted archives); nightly `okf-backup.timer` active; restore drill passed (Phase 7) |
-| Existing knowledge-base migration | Not started |
-| Scheduled health checks | Partial — nightly encrypted agent-config backup scheduled (`okf-backup.timer`); vault lint remains on-demand |
+| Existing knowledge-base migration | Complete — legacy private `pennyworthatc/llm-wiki` migrated via `okf migrate` (9 raw sources + 12 curated pages + 11 source skeletons curated; lint 0 across 34 pages) |
+| Scheduled health checks | Implemented — weekly `okf-health.timer` (lint, index-drift, backup decrypt spot-check; Saturdays 04:00 UTC) + Telegram watcher cronjob |
 
 Do not describe a planned component as installed or operational until it has been implemented and verified.
 
@@ -440,13 +441,13 @@ Accepted as-is (documented, not defects to fix now): `search` has no ranking —
 
 ### Phase 8 — Migration and routine maintenance
 
-**Status: Pending**
+**Status: Complete (merged to `main`, pushed)**
 
-- Inspect any existing knowledge base before migration.
-- Define a non-destructive migration procedure.
-- Preserve provenance and source material.
-- Test health checks and periodic maintenance.
-- Document backup, restore, and rollback.
+- Inspect any existing knowledge base before migration. — done (audit: no legacy KB on this box; user named `pennyworthatc/llm-wiki` — the initial setup of the lost PKB — as the migration source; inventoried: 9 raw-eligible + 12 curated candidates + 4 old-system files)
+- Define a non-destructive migration procedure. — done (`okf migrate`: explicit user-named source only — never scans the host; inventory/plan → user review → `--yes` executes; raw ingested immutably, curated pages converted to REVIEW-marked skeletons with legacy metadata preserved)
+- Preserve provenance and source material. — done (all 9 raw sources ingested hash-named with old metadata carried into `legacy:` frontmatter; 11 knowledge pages + 11 source skeletons hand-curated: footnotes keyed to `sources[].id`, `/raw/...` links, wikilinks normalized; lint 0 across 34 pages)
+- Test health checks and periodic maintenance. — done (`okf-health.sh` + weekly `okf-health.timer` in the infra repo: lint, index-drift, backup decrypt spot-check + freshness; negative test verified; Telegram watcher via Hermes cronjob fires Saturdays 05:00 UTC)
+- Document backup, restore, and rollback. — done (§15: migration procedure, rollback of a bad edit, maintenance cadence)
 
 ## 9. Agent and conversation handoff standard
 
@@ -708,10 +709,18 @@ with the leak battery re-verified through the proxy, restore drill passed
 in §14.5). Installer docs merged to `main` and pushed; worktree and branch
 removed.
 
-Next action: Phase 8 — Migration and routine maintenance (inspect any
-existing knowledge base, non-destructive migration procedure, health-check
-and maintenance cadence). The 5 `sources/` skeleton pages remain TODO
-stubs; filling them in is routine curation that can happen in parallel.
+Phase 8 is closed, and with it the roadmap: `okf migrate` shipped
+(prompted, explicit-source migration with the restore-vs-migrate decision
+rule in §15.1), the legacy `llm-wiki` knowledge migrated and curated into
+the vault (34 pages, lint 0), weekly `okf-health.timer` active, Telegram
+watcher running script-only (`no_agent` — no LLM failure mode), §15
+procedures documented. Installer and infra changes merged and pushed;
+worktree and branch removed.
+
+Next action: none scheduled — Phases 0–8 are executed. Ongoing work is
+routine: curation passes (the vault now also carries the migrated Skyrim /
+GoW / derivatives knowledge), monthly review of the maintenance cadence
+(§15.3), and any new phase the user defines.
 
 ## 14. Infrastructure and private access (tailscale, backups, rebuild)
 
@@ -799,6 +808,80 @@ live files with byte-identical copies (same content, minutes old — no
 damage; permissions re-verified 600). Lesson recorded here and in the infra
 README: `--absolute-names` is for real restores only; tests must rewrite
 the root.
+
+## 15. Migration and routine maintenance
+
+### 15.1 Migrating an external knowledge base (`okf migrate`)
+
+The installer never scans the host for knowledge bases — migration is
+always user-prompted: **you name the source path**. The procedure, tested
+against the legacy `pennyworthatc/llm-wiki` (Phase 8):
+
+```bash
+# 1. Inventory (read-only; classifies raw-eligible / curated / old-system files)
+python3 $S/okf.py migrate /path/to/old-wiki --plan /tmp/plan.json
+
+# 2. Review the JSON plan, then execute the reviewed plan explicitly
+python3 $S/okf.py migrate --yes /tmp/plan.json
+```
+
+Behavior: files under `raw/`, `sources/`, `attachments/` are ingested as
+immutable raw sources (hash-named, duplicate-detected, scoped commits); the
+source's own README/SCHEMA/index/log are inventoried but **never converted**
+(they describe the old system's behavior, which this project replaces);
+every other Markdown page becomes a converted curation skeleton — content
+verbatim, REVIEW marker set, unmappable old metadata preserved under
+`legacy:` in frontmatter. Curation then proceeds as normal (§4.3): re-key
+footnotes to `sources[].id`, link `/raw/...` provenance, normalize
+`[[wikilinks]]` to absolute `/curated/...` paths, `okf index && okf lint`
+(must be 0) before committing. Lint intentionally fails on un-curated
+migrated pages — that is the curation gate, not a bug.
+
+`migrate` vs `restore` — decision rule: if the foreign source *is* your KB
+(same wiki revived, OKF-shaped, Git-hosted), **adopt** it with `okf
+restore --remote` (it becomes the vault, history preserved). If it is *a
+different* KB merging into yours, **absorb** it with `okf migrate` (its
+pages become new raw + curation skeletons inside the current vault).
+Restore replays this project's own Git history; migrate adds foreign
+content as new, flagged material.
+
+### 15.2 Rollback of a bad edit
+
+The vault's Git history is the rollback mechanism:
+
+```bash
+cd /opt/okf-wiki/okf-wiki-vault
+git log --oneline -- <page>            # find the last good commit
+git revert --no-edit <bad-commit>      # creates an inverse commit (safe)
+okf index && okf lint && git push      # verify, then push the revert
+```
+
+`git revert` (never `reset --hard`) keeps history append-only and
+sync-safe: both writers pull the revert as an ordinary commit. If the bad
+change is the working tree and uncommitted: `git checkout -- <page>` (or
+`git restore <page>`), then `okf lint`. Recovery from a broken machine is
+not rollback at all — it is §12.4 (`okf restore`).
+
+### 15.3 Maintenance cadence (automated)
+
+| Check | Schedule | Mechanism |
+|---|---|---|
+| Encrypted agent/KB config backup | nightly 03:30 UTC | `okf-backup.timer` (§14.3) |
+| Vault health (lint, index-drift, backup decrypt + freshness) | Saturdays 04:00 UTC | `okf-health.timer` → `okf-health.sh` (infra repo) |
+| Failure notification | Saturdays 05:00 UTC | Hermes cronjob `okf-health-watcher` (job `9805e3a08dd4`, **script-only `no_agent`** — `~/.hermes/scripts/okf-health-watch.sh`, no LLM in the loop) reads the service result and reports to this chat |
+
+Manual run: `systemctl --user start okf-health.service` (logs:
+`journalctl --user -u okf-health.service`). The health check exits
+non-zero on any problem — lint failures, index drift (a no-op rebuild that
+changes indexes), undecryptable backup archives, or a newest archive older
+than 3 days — which is what the watcher reports. Lint on the migrated
+corpus is deliberately strict: every curated page must carry provenance.
+
+The watcher is intentionally script-only (`no_agent`): an LLM in the loop
+adds a 503/timeout failure mode under provider congestion (observed
+2026-12-12: two test fires died on `HTTP 503` before making a single API
+call, while the same check via script reported instantly). Report-only
+jobs need no reasoning — keep them LLM-free.
 
 ---
 

@@ -213,6 +213,17 @@ Restore a vault from its Git remote (disaster recovery; `okf restore`).
 * `--dry-run` prints the plan without changing anything.
 * `.okf-wiki/config.yaml` is machine-local (mode 600, gitignored): it is never restored from the remote and never synced. Re-create it per machine during BOOTSTRAP.
 
+### MIGRATE
+
+Migrate knowledge from an external/legacy wiki into the vault (`okf migrate`).
+
+* The source path is ALWAYS user-provided. Never scan the host for candidate knowledge bases.
+* Default mode is a read-only inventory; `--plan` writes a reviewable JSON plan; only `--yes <plan>` executes, after the user reviewed that exact plan.
+* Raw-eligible files (under `raw/`, `sources/`, `attachments/`) are ingested immutably via INGEST.
+* The source's own README/SCHEMA/index/log are inventoried but never converted — they are the old system's configuration/behavior, which this project replaces.
+* Other pages become converted curation skeletons: content verbatim, REVIEW marker, unmappable legacy metadata preserved under `legacy:` frontmatter.
+* Lint fails on un-curated migrated pages (missing provenance + review marker) — that is the curation gate, not a bug. Curate, then `INDEX` + `LINT` (must be 0) + scoped commit.
+
 ## Query-first behavior
 
 When answering a knowledge query:

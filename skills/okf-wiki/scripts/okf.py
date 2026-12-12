@@ -20,6 +20,7 @@ SUBCOMMAND_MAP: dict[str, str] = {
     "diff": "okf_diff.py",
     "lint": "okf_lint.py",
     "restore": "okf_restore.py",
+    "migrate": "okf_migrate.py",
 }
 
 HELP = """OKF Wiki — persistent Markdown knowledge base
@@ -38,6 +39,7 @@ Subcommands:
   diff               Show pending Git changes
   lint               Run health checks
   restore            Restore a vault from its Git remote (or fresh local)
+  migrate <source>   Inventory (then, on approval) migrate an explicit legacy source
 
 Knowledge operations:
   ingest → raw → curate/update → curated → index → log → Git

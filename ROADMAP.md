@@ -12,7 +12,7 @@ Project history, plan, and operational log. README carries the short phase list 
 - Phase 5 — Quartz WebView — done (merged, pushed, service active)
 - Phase 6 — Human editing and private sync (Obsidian, vault remote) — done (merged, pushed)
 - Phase 7 — Infrastructure and remote access — done (merged, pushed; timer + serve live)
-- Phase 8 — Migration and routine maintenance — planned
+- Phase 8 — Migration and routine maintenance — done (merged, pushed; migration executed, timers + watcher live)
 
 ## Phase 4 plan (approved 2026-12-10)
 
@@ -412,6 +412,21 @@ User decisions / amendments (from plan review):
 - Infra repo: authored (see above), reviewed by the user together with the
   installer diff.
 
+### 2026-12-12 — Phase 8 close-out
+
+- User reviewed the worktree diff + infra health files and approved (and
+  asked for the migrate-vs-restore boundary to be spelled out — added the
+  adopt/absorb decision rule to README §15.1). Committed on
+  `phase8-maintenance`, merged fast-forward to `main`, pushed to
+  `origin/main`, worktree and branch removed.
+- Infra repo committed (health check + docs) and pushed to its private
+  remote.
+- Post-merge verification: `okf lint` 34 pages 0 problems; `okf migrate
+  --help` clean; `okf-health.sh` run from merged tree: HEALTH OK.
+- Final live state: nightly backup timer + weekly health timer + script-only
+  Telegram watcher; vault 34 curated pages in sync with the private remote
+  (including the migrated llm-wiki knowledge); Phases 0–8 executed.
+
 ### 2026-12-12 — Phase 7 close-out
 
 - User reviewed the worktree diff + infra tree and approved (age key
@@ -425,6 +440,104 @@ User decisions / amendments (from plan review):
   armed (03:30 UTC nightly, Persistent); `tailscale serve` tailnet-only
   HTTPS proxy to 127.0.0.1:8080; two backup archives in the backups repo;
   age private key on-box (600) + user's offline copy.
+
+## Phase 8 plan (approved 2026-12-12, with amendments)
+
+Scope: migration and routine maintenance — close out the roadmap.
+
+User decisions / amendments (from plan review):
+
+- **Migration must be prompted (user):** the installer must never scan the
+  PC for knowledge bases ("invasive") — the user names the source.
+- **Migration source named by the user:** `pennyworthatc/llm-wiki` (private
+  GitHub; the initial setup of the lost PKB). Extract the KNOWLEDGE only —
+  not the old system's configuration or behavior ("we are building an
+  improved version").
+- Health checks: weekly; failures surfaced via journald AND a Telegram
+  ping (Hermes cronjob watching the timer).
+- Migration path ships as `okf migrate` following the standing pattern
+  (explicit source, inventory/plan → review → `--yes` executes).
+- Worktree convention: `phase8-maintenance`, review before merge/push.
+
+## Operational log (Phase 8)
+
+### 2026-12-12 — Migration-source audit
+
+- No legacy KB on this box: no markdown corpora outside the known stack, no
+  other `.obsidian` vaults; `/home/ubuntu/obsidian-vault` remains the known
+  empty decoy. The pre-project PKB died with the old machine (project
+  origin).
+- User supplied the real source: private `pennyworthatc/llm-wiki` (the lost
+  PKB's initial setup, auto-committed to GitHub daily until 2026-08-13).
+  Inventoried: 9 raw sources (3 UESP articles, 6 YouTube transcripts with
+  source_url/channel/sha256 provenance), 12 knowledge pages (7 concepts —
+  Skyrim ×3, PT-BR derivatives ×4 — 3 game builds, 2 web-clip notes), 4
+  old-system files (README/SCHEMA/index/log — excluded per user decision).
+
+### 2026-12-12 — `okf migrate` implemented and verified
+
+- New `skills/okf-wiki/scripts/okf_migrate.py`, wired as `okf migrate`.
+  Modes: bare source path → read-only inventory; `--plan <file>` → writes
+  the classification as JSON; `--yes <plan>` → executes the reviewed plan
+  only (raw files via okf_ingest; curated candidates converted to
+  REVIEW-marked skeletons with legacy metadata under `legacy:`;
+  old-system files never converted). Classification: `raw|sources|
+  attachments` dirs → raw-eligible; README/SCHEMA/index/log → system;
+  everything else → curated. `games/` maps to `curated/notes/`.
+- Verified on a scratch vault clone: inventory correct (9/12/4); plan
+  execute → 9 ingest commits + 1 conversion commit; converted page shows
+  verbatim body + legacy frontmatter + REVIEW marker; lint flags the 12
+  migrated pages (missing provenance + review marker) — designed gate.
+- Refusals honored: source path required; plan JSON validated; missing
+  plan source aborts; per-file errors reported without aborting the batch.
+
+### 2026-12-12 — Legacy knowledge migrated into the real vault
+
+- 9 raw sources ingested (`83f5702`…`237d119`), 12 curated skeletons
+  committed (`acb749d`), 2 web-clip notes additionally ingested as raw
+  sources (they are capture artifacts/evidence: `09752f9`, `d5ec706`).
+- Curation pass (hand-authored, content preserved, provenance re-keyed):
+  3 Skyrim concepts, 4 PT-BR derivatives concepts (PT content verbatim,
+  `legacy.source_url/channel/sha256` kept), playthrough note, 2 GoW build
+  notes, 2 web-clip notes, 11 source skeletons filled (summary + key
+  points + raw link). Committed `b449cbd`, pushed `0663426..b449cbd`.
+- `okf index` (3 index files updated), **`okf lint`: 34 pages, 0
+  problems**. Vault clean, in sync.
+
+### 2026-12-12 — Weekly health check (infra, live)
+
+- `backup/okf-health.sh` + `okf-health.{service,timer}` in the infra repo.
+  Checks: vault lint, vault status, index no-op (drift), decrypt
+  spot-check of the newest backup archive + freshness (<3 days).
+- Live run: HEALTH OK (34 pages lint 0, index no-op, archive decrypts).
+  Negative test: corrupted archive → `FAIL: cannot decrypt`, exit 1.
+- Timer armed: Saturdays 04:00 UTC (30 min after that morning's backup so
+  the spot-check always sees a fresh archive), Persistent=true.
+  Also observed: the nightly backup fired on its own at 03:31 UTC — timer
+  pipeline confirmed working end to end.
+- Telegram watcher: Hermes cronjob `okf-health-watcher`
+  (job `9805e3a08dd4`), Saturdays 05:00 UTC, deliver origin (this chat);
+  reports pass/fail from `systemctl show` + `journalctl`; report-only
+  (never repairs).
+- Watcher design evolution: first implemented as an LLM cron prompt — two
+  test fires failed with `HTTP 503: Service temporarily overloaded`
+  (provider endpoint congestion; a 5-token probe to the default model took
+  72s, `nvidia/nemotron-3.5-super-vl-120b-a12b` answered in 0.8s, but the
+  cron schema has no per-job model pin). Converted to `no_agent`
+  script-only mode (`~/.hermes/scripts/okf-health-watch.sh`, bash reading
+  systemctl/journalctl, no LLM): test fire passed and delivered. Lesson:
+  mechanical report-only cron jobs should not route through an LLM on this
+  host.
+
+### 2026-12-12 — Docs (on the worktree)
+
+- README: CLI table + SKILL.md MIGRATE section, §7.4 statuses (migration
+  complete, health checks implemented), Phase 8 items, new §15 (migration
+  procedure with the prompted-source rule, rollback runbook via `git
+  revert`, maintenance cadence table), §13 next action.
+- ROADMAP: this plan + log.
+- Pending review: installer diff + infra health files. Vault-side
+  migration + curation already pushed (approved in plan).
 
 ## Operational log (Phase 5)
 
