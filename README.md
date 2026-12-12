@@ -274,7 +274,7 @@ The presence of a CLI command does not by itself mean that every workflow has be
 
 ## 7. Current project state
 
-**Last documented checkpoint: 2026-12-11 (Phase 6 merged and pushed)**
+**Last documented checkpoint: 2026-12-12 (Phase 7 merged and pushed)**
 
 Detailed per-phase history, decisions, and operational incidents live in [`ROADMAP.md`](ROADMAP.md). This section lists status only.
 
@@ -342,10 +342,10 @@ The Pi and Hermes materials are reference implementations, not replacements for 
 | Vault GitHub remote | Implemented — private `pennyworthatc/okf-wiki-vault`, `origin` of the vault, `main` pushed (Phase 6) |
 | Quartz WebView | Implemented: v5.5.0 vendored at `quartz/`, curated-only build verified, `okf-wiki-quartz.service` user unit active on `127.0.0.1:8080` (loopback-only, verified) |
 | Obsidian integration | Partial — committed `.obsidian/` scaffold in the vault; desktop app is user-side (Phase 6) |
-| Tailscale access | Not configured |
-| Infrastructure repository and automation | Not created/configured |
+| Tailscale access | Implemented — `tailscale serve` publishes the loopback WebView (HTTPS, tailnet-only) at `https://instance-20260909-1414.tail5f80cd.ts.net`; leak battery re-verified through the proxy (Phase 7) |
+| Infrastructure repository and automation | Implemented — private `pennyworthatc/okf-wiki-infra` (bootstrap, backups, key material) + private `pennyworthatc/okf-wiki-backups` (encrypted archives); nightly `okf-backup.timer` active; restore drill passed (Phase 7) |
 | Existing knowledge-base migration | Not started |
-| Scheduled health checks | Not configured |
+| Scheduled health checks | Partial — nightly encrypted agent-config backup scheduled (`okf-backup.timer`); vault lint remains on-demand |
 
 Do not describe a planned component as installed or operational until it has been implemented and verified.
 
@@ -430,13 +430,13 @@ Accepted as-is (documented, not defects to fix now): `search` has no ranking —
 
 ### Phase 7 — Infrastructure and remote access
 
-**Status: Pending**
+**Status: Complete (merged to `main`, pushed)**
 
-- Create/configure `okf-wiki-infra`.
-- Add reproducible server configuration and deployment automation.
-- Configure Tailscale for private access.
-- Establish encrypted secrets and separate backups.
-- Verify restore procedures.
+- Create/configure `okf-wiki-infra`. — done (private repo, local at `/opt/okf-wiki/okf-wiki-infra`: bootstrap, backup tooling, age public key; GitHub private remote)
+- Add reproducible server configuration and deployment automation. — done (`server/bootstrap.sh`: fresh-box → Tailscale, installer clone, `okf restore` vault, Quartz build + service, tailnet HTTPS, backup timer; idempotent, documented prompts)
+- Configure Tailscale for private access. — done (`tailscale serve --bg --https=443 → 127.0.0.1:8080`; tailnet-only; HTTPS leak battery re-run through the proxy: pages 200, raw/log/AGENTS/config/traversal 404; loopback bind unchanged)
+- Establish encrypted secrets and separate backups. — done (age keypair on-box, public key committed; nightly `okf-backup.timer` tars the agent/KB secret+config manifest, encrypts BEFORE exfiltration, pushes to private `okf-wiki-backups`; decrypt-verified each run; retention 30d)
+- Verify restore procedures. — done (drill from a fresh clone of the backups repo: decrypt, sandboxed extraction with path rewrite, all 9 files present and byte-identical; `okf restore` path re-verified; see ROADMAP for the absolute-names lesson)
 
 ### Phase 8 — Migration and routine maintenance
 
@@ -699,10 +699,106 @@ across clone/update/fresh/no-origin/refusal paths on scratch copies,
 procedures documented in §12. Installer merged to `main` and pushed; the
 worktree and branch were removed.
 
-Next action: Phase 7 — Infrastructure and remote access (`okf-wiki-infra`,
-server automation, Tailscale, encrypted backups, restore drills). The 5
-`sources/` skeleton pages remain TODO stubs; filling them in is routine
-curation that can happen in parallel.
+Phase 7 is closed: private `okf-wiki-infra` created and pushed (`7db230f`,
+visibility verified `PRIVATE`), private `okf-wiki-backups` receiving
+nightly age-encrypted agent/KB config archives (decrypt-verified on every
+run, retention 30d), `tailscale serve` publishing the WebView tailnet-only
+with the leak battery re-verified through the proxy, restore drill passed
+(9/9 files byte-identical; the `--absolute-names` drill lesson is recorded
+in §14.5). Installer docs merged to `main` and pushed; worktree and branch
+removed.
+
+Next action: Phase 8 — Migration and routine maintenance (inspect any
+existing knowledge base, non-destructive migration procedure, health-check
+and maintenance cadence). The 5 `sources/` skeleton pages remain TODO
+stubs; filling them in is routine curation that can happen in parallel.
+
+## 14. Infrastructure and private access (tailscale, backups, rebuild)
+
+Phase 7 moved machine-specific operations into a fourth, **private**
+repository: [`okf-wiki-infra`](https://github.com/pennyworthatc/okf-wiki-infra)
+(checkout: `/opt/okf-wiki/okf-wiki-infra`). Its README is the operational
+source of truth for infra; this section records the design and the verified
+procedures.
+
+### 14.1 Repositories and responsibilities
+
+| Repository | Visibility | Holds |
+|---|---|---|
+| `okf-wiki-install` | public | installer, `okf` CLI, docs, skills (this repo) |
+| `okf-wiki-vault` | private | knowledge content — canonical, rebuildable via `okf restore` (§12.4) |
+| `okf-wiki-infra` | private | server bootstrap, backup tooling, age public key |
+| `okf-wiki-backups` | private | nightly age-encrypted archives of agent/KB secrets & config |
+
+The backup payload is the layer that exists nowhere else: `~/.hermes/.env`
+(agent secrets), `~/.hermes/config.yaml` (incl. git-protection rules),
+`~/.config/gh/hosts.yml` (GitHub credential for the private remotes),
+`~/.gitconfig`, the vault's machine-local `.okf-wiki/config.yaml`, the
+`okf-wiki` agent skill, and the age key itself. Vault content is
+deliberately **not** in the backup — it is protected by its own private
+remote, and duplicating it would double the exposure surface for no gain.
+
+### 14.2 Private access over Tailscale
+
+The WebView keeps its loopback-only bind (§11). Tailnet members get HTTPS:
+
+```bash
+sudo tailscale serve --bg --https=443 http://127.0.0.1:8080
+# → https://instance-20260909-1414.tail5f80cd.ts.net/   (tailnet only)
+```
+
+Verified through the proxy: pages 200; `/log.md`, `/raw/...`,
+`/AGENTS.md`, `/.okf-wiki/config.yaml`, traversal → 404 (same battery as
+§11.2 — the proxy adds no exposure). Nothing is public: no Funnel, no
+routable bind, ever. From other machines on the tailnet, open the ts.net
+URL; from anywhere else, the SSH tunnel remains the fallback.
+
+### 14.3 Encrypted off-box backups
+
+- Key: `age` keypair generated on-box. Public key committed in the infra
+  repo (`secrets/age.pub`); private key at `~/.config/okf-infra/age.key`
+  (mode 600) — **keep an offline copy; without it the backups are
+  unrecoverable by design.**
+- Schedule: `okf-backup.timer` (systemd user timer, nightly 03:30 UTC,
+  `Persistent=true` — catches up after downtime; linger is enabled).
+- Run: `okf-backup.sh` tars the manifest, encrypts with the public key
+  BEFORE anything leaves the machine, pushes to the private backups repo,
+  then decrypt-verifies the pushed archive (round trip). Retention: 30
+  days of archives, pruned before each push.
+- Manual run / logs: `systemctl --user start okf-backup.service`;
+  `journalctl --user -u okf-backup.service`.
+
+### 14.4 Restore procedures (drilled 2026-12-12)
+
+Agent/config layer:
+
+```bash
+git clone https://github.com/pennyworthatc/okf-wiki-backups /tmp/backups
+LATEST=$(ls -1 /tmp/backups/okf-agent-config-*.age | tail -1)
+age -d -i ~/.config/okf-infra/age.key "$LATEST" | tar -tz          # inspect
+age -d -i ~/.config/okf-infra/age.key "$LATEST" \
+  | tar -xz --absolute-names                                        # real restore (from /)
+```
+
+Archives store absolute paths by design; for a TEST extraction rewrite the
+root (`--transform 's|^/|/tmp/drill/|'`) — never extract test archives with
+`--absolute-names` against the live system. Drill result: fresh clone →
+decrypt → all 9 files present and byte-identical to the live originals.
+
+Knowledge layer: §12.4 (`okf restore`) — re-verified during the drill
+(lint 0 problems on the restored clone).
+
+Full machine rebuild: `server/bootstrap.sh` in the infra repo (fresh
+Ubuntu → Tailscale, installer, vault restore, Quartz service, tailnet
+HTTPS, backup timer, prompts for the offline age key and secret restore).
+
+### 14.5 Incident note (2026-12-12, drill)
+
+The first drill extracted with `--absolute-names` and briefly overwrote
+live files with byte-identical copies (same content, minutes old — no
+damage; permissions re-verified 600). Lesson recorded here and in the infra
+README: `--absolute-names` is for real restores only; tests must rewrite
+the root.
 
 ---
 

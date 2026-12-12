@@ -10,8 +10,8 @@ Project history, plan, and operational log. README carries the short phase list 
 - Phase 3 — Project documentation and handoff standard — done
 - Phase 4 — Curated knowledge workflow — done
 - Phase 5 — Quartz WebView — done (merged, pushed, service active)
-- Phase 6 — Human editing and private sync (Obsidian, vault remote) — implemented on `phase6-sync` worktree, review pending (vault remote already pushed)
-- Phase 7 — Infrastructure and remote access — planned
+- Phase 6 — Human editing and private sync (Obsidian, vault remote) — done (merged, pushed)
+- Phase 7 — Infrastructure and remote access — done (merged, pushed; timer + serve live)
 - Phase 8 — Migration and routine maintenance — planned
 
 ## Phase 4 plan (approved 2026-12-10)
@@ -299,6 +299,132 @@ User decisions / amendments (from plan review):
 - Final state: installer `main` pushed with `okf restore` + docs; vault
   `main` = `0663426` on private `origin`; lint 0 problems across 11 pages;
   no scratch copies left behind.
+
+## Phase 7 plan (approved 2026-12-12, with amendments)
+
+Scope: infrastructure and private access — the three-repo architecture gains
+its infra layer; the stack becomes rebuildable by script; secrets gain an
+encrypted off-box backup; the WebView gains private tailnet access.
+
+User decisions / amendments (from plan review):
+
+- **Backup purpose correction (user):** the backup exists for the agent /
+  infrastructure layer — Hermes secrets, keys, and KB-related configuration
+  that lives nowhere else — NOT for vault content. Vault install + content
+  are already protected by the installer + vault repos (`okf restore` is
+  the rebuild path). Payload: `~/.hermes/.env`, `~/.hermes/config.yaml`,
+  `~/.config/gh/hosts.yml`, `~/.gitconfig`, the vault's machine-local
+  `.okf-wiki/config.yaml`, `~/.hermes/skills/okf-wiki/`, and the age key
+  itself.
+- Destination: private GitHub `okf-wiki-backups` (git-based, versioned).
+- Tailscale: publish the loopback WebView via `tailscale serve --bg
+  --https=443` on the node's ts.net name, tailnet-only. Never Funnel.
+- Secrets policy: minimal — age key handling only; no Tailscale auth key.
+- Worktree convention: `phase7-infra`, review before merge/push.
+- Infra repo is created locally and reviewed BEFORE any push.
+
+## Operational log (Phase 7)
+
+### 2026-12-12 — Environment scout
+
+- Tailscale 1.104.6 present + authenticated: self = `instance-20260909-1414`
+  (100.71.239.18), MagicDNS `tail5f80cd.ts.net`, desktop node on same
+  tailnet; `tailscale serve` had no config.
+- No age/restic/rclone; `age` 1.2.1 in apt (installed). No crontab binary —
+  systemd **user** timers are the scheduler; linger already enabled
+  (Phase 5 note was stale: linger IS on).
+- gh token: `repo` scope present (can create private repos; `read:org`
+  missing, irrelevant). Box: 951 MB RAM, 34 GB free — age+git chosen over
+  restic.
+
+### 2026-12-12 — Key material
+
+- `age` 1.2.1 via apt. Keypair generated on-box: private
+  `~/.config/okf-infra/age.key` (mode 600, dir 700), public
+  `~/.config/okf-infra/age.pub`; public key copied into the infra repo
+  (`secrets/age.pub` + `age.pub`). Private key never enters any repo and
+  was never printed to chat.
+
+### 2026-12-12 — Infra repo authored (uncommitted → reviewed)
+
+`/opt/okf-wiki/okf-wiki-infra` (branch `main`, no remote yet):
+
+- `README.md` — layout, rebuild-from-nothing runbook, access model,
+  operations (timer, rotation, retention).
+- `server/bootstrap.sh` — idempotent fresh-box rebuild: apt (tailscale,
+  age), tailscale up, installer clone, `okf restore` from the vault
+  remote, `npm ci` + Quartz build, quartz systemd unit + linger,
+  `sudo tailscale serve`, backup timer install, prompts for offline age
+  key + encrypted secret restore, final `okf lint`/`status`.
+- `backup/okf-backup.sh` — manifest → tar → `age -r` encrypt → push to
+  backups repo → decrypt-verify the pushed archive (round trip);
+  retention pruning (30d); env-var overridable paths.
+- `backup/okf-backup.{service,timer}` — oneshot + nightly 03:30 UTC
+  timer, `Persistent=true`.
+- `secrets/README.md`, `age.pub` — key rules, decrypt commands, drill
+  warning (below).
+
+### 2026-12-12 — Backups repo + first backups (live)
+
+- Private `pennyworthatc/okf-wiki-backups` created via gh; visibility
+  verified `PRIVATE`.
+- First run bug: empty backups repo → `git pull --ff-only` failed on
+  unborn HEAD; fixed by skipping the pull when `rev-parse HEAD` fails.
+- Two successful runs: `42a7b8b` (manual) and `28aa3d5` (via the systemd
+  unit). Each run logs `backup OK … pushed and decrypt-verified (11
+  paths)`. Archive file list audited — exactly the 7-item manifest, no
+  strays. Repo confirmed private (`gh api`).
+- Second bug: the service unit used `%h/opt/...`; the infra checkout is
+  at absolute `/opt/okf-wiki/...` → 203/EXEC. Fixed to the absolute path,
+  re-verified: unit runs clean end-to-end.
+- Timer active: next fire 03:30 UTC (verified via `list-timers`).
+
+### 2026-12-12 — Tailscale serve (live)
+
+- `sudo tailscale serve --bg --https=443 http://127.0.0.1:8080` →
+  `https://instance-20260909-1414.tail5f80cd.ts.net/` (tailnet only).
+- Leak battery re-run THROUGH the proxy: `/` and a curated page → 200;
+  `/log.md`, `/raw/…`, `/.okf-wiki/config.yaml`, encoded traversal → 404.
+- `ss` re-check: quartz still binds `127.0.0.1:8080` only — the tailnet
+  path is the proxy, not a new listener. No Funnel anywhere.
+
+### 2026-12-12 — Restore drill + incident note
+
+- Drill from a FRESH clone of the backups repo: latest archive decrypted
+  with the on-box key, all 9 files present and non-empty, spot checks
+  byte-identical (gitconfig, vault machine-local config, age key).
+  `okf restore` path re-verified in the same drill (clone from vault
+  remote, lint 0 problems).
+- **Incident:** the first drill extracted with `--absolute-names`,
+  overwriting the live files with the archived (byte-identical, minutes
+  old) copies — no damage, perms re-verified (600), but a real foot-gun.
+  Recorded in installer README §14.5 and infra `secrets/README.md`:
+  `--absolute-names` is for real restores (run from `/`); tests must
+  rewrite the root with `--transform 's|^/|/tmp/drill/|'`.
+
+### 2026-12-12 — Docs (on the worktree)
+
+- Installer README: §7.4 statuses (Tailscale/infra/scheduled checks),
+  Phase 7 items, new §14 (repos table, tailnet access, backup design,
+  restore procedures incl. the drill lesson, incident note), §13 next
+  action, checkpoint date.
+- ROADMAP: this plan + log.
+- Infra repo: authored (see above), reviewed by the user together with the
+  installer diff.
+
+### 2026-12-12 — Phase 7 close-out
+
+- User reviewed the worktree diff + infra tree and approved (age key
+  already stored offline by the user at review time). Committed on
+  `phase7-infra`, merged fast-forward to `main`, pushed to `origin/main`,
+  worktree and branch removed.
+- Infra repo committed as `7db230f`, private GitHub remote
+  `pennyworthatc/okf-wiki-infra` created, pushed, visibility verified
+  `PRIVATE`.
+- Final live state: `okf-wiki-quartz.service` active; `okf-backup.timer`
+  armed (03:30 UTC nightly, Persistent); `tailscale serve` tailnet-only
+  HTTPS proxy to 127.0.0.1:8080; two backup archives in the backups repo;
+  age private key on-box (600) + user's offline copy.
 
 ## Operational log (Phase 5)
 
