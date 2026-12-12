@@ -576,6 +576,13 @@ The running service serves `public/` from disk, so new content appears
 immediately after a rebuild — no restart needed. Rebuild is atomic enough for
 single-user use; if it is interrupted, simply rebuild.
 
+**Automatic rebuilds:** the vault's client-side `reference-transaction`
+hook (installed from the infra repo's `webview/install-hook.sh`) triggers
+this rebuild automatically whenever a push or pull updates `origin/main`
+— no manual step needed on this machine. A failed rebuild never blocks
+the push; the log is at `~/.local/state/okf-webview/rebuild.log` and the
+weekly health check (§15.3) re-verifies the WebView end to end.
+
 ### 11.2 Service management (after Phase 5 merge)
 
 ```bash
