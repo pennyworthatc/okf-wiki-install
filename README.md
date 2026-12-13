@@ -277,7 +277,7 @@ The presence of a CLI command does not by itself mean that every workflow has be
 
 **Last documented checkpoint: 2026-12-12 (Phase 8 merged and pushed — roadmap Phases 0–8 executed)**
 
-Detailed per-phase history, decisions, and operational incidents live in [`ROADMAP.md`](ROADMAP.md). This section lists status only.
+Detailed per-phase history, decisions, and operational incidents — including the full roadmap — live in [`ROADMAP.md`](ROADMAP.md).
 
 This section records the state established during the current implementation session. It must be updated whenever a milestone changes the actual project state.
 
@@ -350,106 +350,7 @@ The Pi and Hermes materials are reference implementations, not replacements for 
 
 Do not describe a planned component as installed or operational until it has been implemented and verified.
 
-## 8. Roadmap
-
-The roadmap is a record of implementation status, not a guarantee that every future component must be installed.
-
-### Phase 0 — Project foundation
-
-**Status: Complete**
-
-- Establish the three-repository architecture.
-- Define the separation between public installer, private vault, and private infrastructure.
-- Establish the local installer working copy and GitHub repository.
-- Document the design principles and operational constraints.
-
-### Phase 1 — Offline core
-
-**Status: Complete for the initial implementation**
-
-- Create the reusable local installer and bootstrap workflow.
-- Establish the OKF-compatible vault structure.
-- Add the agent skill and operational scripts.
-- Establish Git-based checkpoints.
-- Keep the core independent of external integrations.
-
-### Phase 2 — Initial vault bootstrap and reference ingestion
-
-**Status: Complete for the initial implementation**
-
-- Initialize the private vault locally.
-- Create the initial directory structure, instructions, and configuration skeleton.
-- Verify the vault's initial Git history.
-- Ingest the canonical OKF specification.
-- Ingest the Pi and Hermes reference materials.
-- Verify raw files, logs, indexes, and ingestion commits.
-
-### Phase 3 — Project documentation and handoff standard
-
-**Status: Complete**
-
-- Rewrite this README to reflect actual functionality.
-- Document the operational workflow and CLI.
-- Record completed milestones and verified repository state.
-- Establish a repeatable handoff procedure.
-- Commit and publish the documentation update.
-
-### Phase 4 — Curated knowledge workflow
-
-**Status: Complete**
-
-- Inspect the ingested OKF and implementation references. — done
-- Define and test the first curated pages. — done (6 pages)
-- Verify provenance conventions. — done (footnote-keyed-to-`sources[].id`, `/raw/` resources)
-- Exercise intentional page updates. — done (`okf update --touch-generated`)
-- Verify search and index behavior. — done
-- Test lint/health checks and document their actual behavior. — done (see ROADMAP.md)
-- Close out known CLI/lint gaps. — done (scoped `git add`, lint provenance check, `--touch-generated` warning, link-check skips code spans/fences, `okf create` + ingest→skeleton wiring)
-
-Accepted as-is (documented, not defects to fix now): `search` has no ranking — the calling model re-ranks hits from title/description, sufficient at this corpus size; `okf update` re-serializes frontmatter (values preserved, formatting normalized). Known gaps and decisions are tracked in ROADMAP.md ("Phase 4") and `curated/notes/phase4-open-questions.md` in the vault.
-
-### Phase 5 — Quartz WebView
-
-**Status: Complete (merged to `main`, pushed, service active)**
-
-- Select and pin a Quartz version. — done (v5.5.0 vendored; see `quartz/PINNED.md`)
-- Configure a local, read-oriented view of the vault. — done (curated pages only; `raw/`, `log.md`, `AGENTS.md`, `.okf-wiki/`, `.obsidian/` excluded)
-- Keep the Markdown vault as the canonical source. — done (build reads the vault read-only; `git status` stays clean; verified)
-- Verify that the WebView does not expose the vault publicly. — done (loopback-only listener; leak audit of `public/` clean; non-loopback bind refused by the server; see §11 for procedures)
-- Document build, update, and recovery procedures. — done (§11 below; `quartz/PINNED.md`, `quartz/tools/README.md`, `packaging/okf-wiki-quartz.service`)
-
-### Phase 6 — Human editing and private synchronization
-
-**Status: Complete (merged to `main`, pushed)**
-
-- Configure Obsidian against the vault. — done (committed `.obsidian/` scaffold: core plugins, safe defaults; device-local state gitignored inside `.obsidian/`)
-- Decide and document the private vault GitHub remote. — done (private `pennyworthatc/okf-wiki-vault`; created and `main` pushed 2026-12-11 after leak gates)
-- Establish a safe synchronization workflow. — done (§12; private remote is the sync hub, single remote, two-writer rules)
-- Verify conflict handling and recovery. — done (`okf restore` verified across clone/update/fresh/no-origin/refusal paths; `--ff-only` only; divergence simulation refused; scratch copies only)
-- Keep credentials outside the public installer. — done (remote auth rides the machine's gh credential helper; nothing credential-shaped in the installer or vault)
-- Rebuild-anywhere capability. — done (`okf restore` subcommand: clone from private remote, or fresh local vault without one; lint-verified; §12.4)
-
-### Phase 7 — Infrastructure and remote access
-
-**Status: Complete (merged to `main`, pushed)**
-
-- Create/configure `okf-wiki-infra`. — done (private repo, local at `/opt/okf-wiki/okf-wiki-infra`: bootstrap, backup tooling, age public key; GitHub private remote)
-- Add reproducible server configuration and deployment automation. — done (`server/bootstrap.sh`: fresh-box → Tailscale, installer clone, `okf restore` vault, Quartz build + service, tailnet HTTPS, backup timer; idempotent, documented prompts)
-- Configure Tailscale for private access. — done (`tailscale serve --bg --https=443 → 127.0.0.1:8080`; tailnet-only; HTTPS leak battery re-run through the proxy: pages 200, raw/log/AGENTS/config/traversal 404; loopback bind unchanged)
-- Establish encrypted secrets and separate backups. — done (age keypair on-box, public key committed; nightly `okf-backup.timer` tars the agent/KB secret+config manifest, encrypts BEFORE exfiltration, pushes to private `okf-wiki-backups`; decrypt-verified each run; retention 30d)
-- Verify restore procedures. — done (drill from a fresh clone of the backups repo: decrypt, sandboxed extraction with path rewrite, all 9 files present and byte-identical; `okf restore` path re-verified; see ROADMAP for the absolute-names lesson)
-
-### Phase 8 — Migration and routine maintenance
-
-**Status: Complete (merged to `main`, pushed)**
-
-- Inspect any existing knowledge base before migration. — done (audit: no legacy KB on this box; user named `pennyworthatc/llm-wiki` — the initial setup of the lost PKB — as the migration source; inventoried: 9 raw-eligible + 12 curated candidates + 4 old-system files)
-- Define a non-destructive migration procedure. — done (`okf migrate`: explicit user-named source only — never scans the host; inventory/plan → user review → `--yes` executes; raw ingested immutably, curated pages converted to REVIEW-marked skeletons with legacy metadata preserved)
-- Preserve provenance and source material. — done (all 9 raw sources ingested hash-named with old metadata carried into `legacy:` frontmatter; 11 knowledge pages + 11 source skeletons hand-curated: footnotes keyed to `sources[].id`, `/raw/...` links, wikilinks normalized; lint 0 across 34 pages)
-- Test health checks and periodic maintenance. — done (`okf-health.sh` + weekly `okf-health.timer` in the infra repo: lint, index-drift, backup decrypt spot-check + freshness; negative test verified; Telegram watcher via Hermes cronjob fires Saturdays 05:00 UTC)
-- Document backup, restore, and rollback. — done (§15: migration procedure, rollback of a bad edit, maintenance cadence)
-
-## 9. Agent and conversation handoff standard
+## 8. Agent and conversation handoff standard
 
 This README is the project's shared operational reference. It exists so that a new AI agent, model, or conversation can resume work without relying on conversational memory.
 
@@ -465,7 +366,7 @@ At the beginning of a new work session, the agent must:
 
 Do not assume that the state recorded in this README is still current. Git and the filesystem are authoritative.
 
-### 9.1 Before making changes
+### 8.1 Before making changes
 
 - Identify which repository owns the change.
 - Check for uncommitted work.
@@ -475,7 +376,7 @@ Do not assume that the state recorded in this README is still current. Git and t
 - Use dry runs when available.
 - Explain any operation that changes files, Git history, remotes, or infrastructure before executing it.
 
-### 9.2 After a milestone
+### 8.2 After a milestone
 
 Update this README whenever a meaningful milestone changes:
 
@@ -489,7 +390,7 @@ Update this README whenever a meaningful milestone changes:
 
 Record actual commit hashes and remote synchronization status. Do not invent or infer them.
 
-### 9.3 Handoff checkpoint
+### 8.3 Handoff checkpoint
 
 A handoff should include:
 
@@ -530,7 +431,7 @@ Relevant files:
 
 Never include passwords, tokens, private keys, decrypted secrets, or private personal configuration in a handoff.
 
-## 10. Recovery and Git safety
+## 9. Recovery and Git safety
 
 Git history is the primary recovery mechanism for knowledge and installer changes.
 
@@ -549,7 +450,7 @@ Do not use destructive commands such as `reset --hard`, `clean -fd`, or recursiv
 
 Vault and infrastructure repositories are private assets. Their remotes, backup destinations, and access controls must be explicitly configured and verified before synchronization or deployment.
 
-## 11. Quartz WebView operations (build / update / recover)
+## 10. Quartz WebView operations (build / update / recover)
 
 The WebView is a built static copy of the *curated* vault pages, regenerated
 from the vault on demand. The vault remains canonical; the build output is
@@ -565,7 +466,7 @@ Paths (after merge to `main`; in the review worktree substitute
 - Build output: `quartz/public/` (gitignored, disposable)
 - Service unit: `packaging/okf-wiki-quartz.service` (systemd **user** unit)
 
-### 11.1 Rebuild after vault changes
+### 10.1 Rebuild after vault changes
 
 ```bash
 cd /opt/okf-wiki/okf-wiki-install/quartz
@@ -581,7 +482,7 @@ hook (installed from the infra repo's `webview/install-hook.sh`) triggers
 this rebuild automatically whenever a push or pull updates `origin/main`
 — no manual step needed on this machine. A failed rebuild never blocks
 the push; the log is at `~/.local/state/okf-webview/rebuild.log` and the
-weekly health check (§15.3) re-verifies the WebView end to end.
+weekly health check (§13.3) re-verifies the WebView end to end.
 
 **Knowledge graph rebuilds:** the same hook also refreshes a graphify
 knowledge graph of the vault (`graphify-out/graph.json`, gitignored) via
@@ -592,7 +493,7 @@ knowledge graph of the vault (`graphify-out/graph.json`, gitignored) via
 <vault>/graphify-out/graph.json`). Manual refresh:
 `graphify update /opt/okf-wiki/okf-wiki-vault --force`.
 
-### 11.2 Service management (after Phase 5 merge)
+### 10.2 Service management (after Phase 5 merge)
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -612,10 +513,10 @@ ss -ltnp | grep 8080   # must show 127.0.0.1:8080 only
 Lingering (start at boot without login): `sudo loginctl enable-linger ubuntu`
 — opt-in, not enabled by this project.
 
-### 11.3 Recovery
+### 10.3 Recovery
 
 - **Corrupt/missing build output:** delete `quartz/public/` and rebuild
-  (§11.1). Nothing else is affected.
+  (§10.1). Nothing else is affected.
 - **Broken Quartz install:** re-run `npm ci` in `quartz/`; if the vendored
   tree itself is damaged, restore `quartz/` (minus our files:
   `quartz.config.yaml`, `PINNED.md`, `tools/`) from the pin record in
@@ -628,25 +529,25 @@ Lingering (start at boot without login): `sudo loginctl enable-linger ubuntu`
   `OKF_QUARTZ_HOST` is unset or loopback.
 - **Privacy re-check after any change:** confirm `public/` contains no
   `raw/`, `log.md`, `AGENTS*`, `.okf-wiki/`, `.obsidian/` content and that the
-  listener is loopback-only (§11.2).
+  listener is loopback-only (§10.2).
 
-### 11.4 Known limitations (accepted)
+### 10.4 Known limitations (accepted)
 
 - Curated pages cite provenance as `/raw/...` paths; those links are
   intentionally dead in the WebView (raw sources are excluded by decision).
 - `localhost` remains in a few tag/theme strings generated by Quartz; harmless
   for a loopback-only site.
 - `--serve` (Quartz dev server) is not used in production; it is documented by
-  upstream as preview-only. The static server + rebuild flow (§11.1–11.2) is
+  upstream as preview-only. The static server + rebuild flow (§10.1–10.2) is
   the supported path.
 
-## 12. Human editing and synchronization (Obsidian, private remote)
+## 11. Human editing and synchronization (Obsidian, private remote)
 
 The vault is the canonical knowledge. Humans edit it in Obsidian; agents edit
 it through the CLI; Git synchronizes both. The private GitHub repository is
 the durable copy: if the machine dies, the knowledge base is rebuilt from it.
 
-### 12.1 Layout and sync model
+### 11.1 Layout and sync model
 
 - Vault: `/opt/okf-wiki/okf-wiki-vault` (this machine), `origin` =
   `https://github.com/pennyworthatc/okf-wiki-vault` (**private**).
@@ -658,7 +559,7 @@ the durable copy: if the machine dies, the knowledge base is rebuilt from it.
   `.obsidian/gitignore` lists (`workspace.json`, `cache/`) — keep that list
   updated per device if new state files appear.
 
-### 12.2 Daily editing rules (both writers)
+### 11.2 Daily editing rules (both writers)
 
 1. Before editing: `git -C <vault> pull --ff-only` (or `okf restore`).
 2. Edits in Obsidian are ordinary Markdown; commit small and descriptive.
@@ -669,7 +570,7 @@ the durable copy: if the machine dies, the knowledge base is rebuilt from it.
    conflict deliberately (inspect both sides, keep provenance), then commit
    the resolution as its own `merge:` commit. Do not pick a side silently.
 
-### 12.3 Obsidian on a desktop
+### 11.3 Obsidian on a desktop
 
 1. Install Obsidian and clone the vault:
    `git clone https://github.com/pennyworthatc/okf-wiki-vault`.
@@ -682,7 +583,7 @@ the durable copy: if the machine dies, the knowledge base is rebuilt from it.
 4. Recommended community-plugin policy: none. If you later add plugins,
    their config lands in `.obsidian/` — review before committing.
 
-### 12.4 Disaster recovery — rebuild anywhere
+### 11.4 Disaster recovery — rebuild anywhere
 
 On a new machine (or this one, after loss), with Git and Python 3:
 
@@ -700,45 +601,14 @@ touch a non-Git directory that is not empty. Private configuration
 (`.okf-wiki/config.yaml`) is not part of the remote and must be recreated
 locally.
 
-### 12.5 What is intentionally out of scope
+### 11.5 What is intentionally out of scope
 
 Real-time sync services (Obsidian Sync, Syncthing), mobile, and public
 publishing are not part of this design: Git through the private remote is
 the only synchronization channel, and the Quartz WebView remains
-loopback-only (§11). Publishing the wiki is a separate decision.
+loopback-only (§10). Publishing the wiki is a separate decision.
 
-## 13. Immediate next action
-
-Phase 6 is closed: private vault remote `pennyworthatc/okf-wiki-vault`
-created and pushed (leak gates passed), `okf restore` added and verified
-across clone/update/fresh/no-origin/refusal paths on scratch copies,
-`.obsidian/` scaffold committed to the vault, sync and disaster-recovery
-procedures documented in §12. Installer merged to `main` and pushed; the
-worktree and branch were removed.
-
-Phase 7 is closed: private `okf-wiki-infra` created and pushed (`7db230f`,
-visibility verified `PRIVATE`), private `okf-wiki-backups` receiving
-nightly age-encrypted agent/KB config archives (decrypt-verified on every
-run, retention 30d), `tailscale serve` publishing the WebView tailnet-only
-with the leak battery re-verified through the proxy, restore drill passed
-(9/9 files byte-identical; the `--absolute-names` drill lesson is recorded
-in §14.5). Installer docs merged to `main` and pushed; worktree and branch
-removed.
-
-Phase 8 is closed, and with it the roadmap: `okf migrate` shipped
-(prompted, explicit-source migration with the restore-vs-migrate decision
-rule in §15.1), the legacy `llm-wiki` knowledge migrated and curated into
-the vault (34 pages, lint 0), weekly `okf-health.timer` active, Telegram
-watcher running script-only (`no_agent` — no LLM failure mode), §15
-procedures documented. Installer and infra changes merged and pushed;
-worktree and branch removed.
-
-Next action: none scheduled — Phases 0–8 are executed. Ongoing work is
-routine: curation passes (the vault now also carries the migrated Skyrim /
-GoW / derivatives knowledge), monthly review of the maintenance cadence
-(§15.3), and any new phase the user defines.
-
-## 14. Infrastructure and private access (tailscale, backups, rebuild)
+## 12. Infrastructure and private access (tailscale, backups, rebuild)
 
 Phase 7 moved machine-specific operations into a fourth, **private**
 repository: [`okf-wiki-infra`](https://github.com/pennyworthatc/okf-wiki-infra)
@@ -746,12 +616,12 @@ repository: [`okf-wiki-infra`](https://github.com/pennyworthatc/okf-wiki-infra)
 source of truth for infra; this section records the design and the verified
 procedures.
 
-### 14.1 Repositories and responsibilities
+### 12.1 Repositories and responsibilities
 
 | Repository | Visibility | Holds |
 |---|---|---|
 | `okf-wiki-install` | public | installer, `okf` CLI, docs, skills (this repo) |
-| `okf-wiki-vault` | private | knowledge content — canonical, rebuildable via `okf restore` (§12.4) |
+| `okf-wiki-vault` | private | knowledge content — canonical, rebuildable via `okf restore` (§11.4) |
 | `okf-wiki-infra` | private | server bootstrap, backup tooling, age public key |
 | `okf-wiki-backups` | private | nightly age-encrypted archives of agent/KB secrets & config |
 
@@ -763,9 +633,9 @@ The backup payload is the layer that exists nowhere else: `~/.hermes/.env`
 deliberately **not** in the backup — it is protected by its own private
 remote, and duplicating it would double the exposure surface for no gain.
 
-### 14.2 Private access over Tailscale
+### 12.2 Private access over Tailscale
 
-The WebView keeps its loopback-only bind (§11). Tailnet members get HTTPS:
+The WebView keeps its loopback-only bind (§10). Tailnet members get HTTPS:
 
 ```bash
 sudo tailscale serve --bg --https=443 http://127.0.0.1:8080
@@ -774,11 +644,11 @@ sudo tailscale serve --bg --https=443 http://127.0.0.1:8080
 
 Verified through the proxy: pages 200; `/log.md`, `/raw/...`,
 `/AGENTS.md`, `/.okf-wiki/config.yaml`, traversal → 404 (same battery as
-§11.2 — the proxy adds no exposure). Nothing is public: no Funnel, no
+§10.2 — the proxy adds no exposure). Nothing is public: no Funnel, no
 routable bind, ever. From other machines on the tailnet, open the ts.net
 URL; from anywhere else, the SSH tunnel remains the fallback.
 
-### 14.3 Encrypted off-box backups
+### 12.3 Encrypted off-box backups
 
 - Key: `age` keypair generated on-box. Public key committed in the infra
   repo (`secrets/age.pub`); private key at `~/.config/okf-infra/age.key`
@@ -793,7 +663,7 @@ URL; from anywhere else, the SSH tunnel remains the fallback.
 - Manual run / logs: `systemctl --user start okf-backup.service`;
   `journalctl --user -u okf-backup.service`.
 
-### 14.4 Restore procedures (drilled 2026-12-12)
+### 12.4 Restore procedures (drilled 2026-12-12)
 
 Agent/config layer:
 
@@ -810,14 +680,14 @@ root (`--transform 's|^/|/tmp/drill/|'`) — never extract test archives with
 `--absolute-names` against the live system. Drill result: fresh clone →
 decrypt → all 9 files present and byte-identical to the live originals.
 
-Knowledge layer: §12.4 (`okf restore`) — re-verified during the drill
+Knowledge layer: §11.4 (`okf restore`) — re-verified during the drill
 (lint 0 problems on the restored clone).
 
 Full machine rebuild: `server/bootstrap.sh` in the infra repo (fresh
 Ubuntu → Tailscale, installer, vault restore, Quartz service, tailnet
 HTTPS, backup timer, prompts for the offline age key and secret restore).
 
-### 14.5 Incident note (2026-12-12, drill)
+### 12.5 Incident note (2026-12-12, drill)
 
 The first drill extracted with `--absolute-names` and briefly overwrote
 live files with byte-identical copies (same content, minutes old — no
@@ -825,9 +695,9 @@ damage; permissions re-verified 600). Lesson recorded here and in the infra
 README: `--absolute-names` is for real restores only; tests must rewrite
 the root.
 
-## 15. Migration and routine maintenance
+## 13. Migration and routine maintenance
 
-### 15.1 Migrating an external knowledge base (`okf migrate`)
+### 13.1 Migrating an external knowledge base (`okf migrate`)
 
 The installer never scans the host for knowledge bases — migration is
 always user-prompted: **you name the source path**. The procedure, tested
@@ -861,7 +731,7 @@ pages become new raw + curation skeletons inside the current vault).
 Restore replays this project's own Git history; migrate adds foreign
 content as new, flagged material.
 
-### 15.2 Rollback of a bad edit
+### 13.2 Rollback of a bad edit
 
 The vault's Git history is the rollback mechanism:
 
@@ -876,13 +746,13 @@ okf index && okf lint && git push      # verify, then push the revert
 sync-safe: both writers pull the revert as an ordinary commit. If the bad
 change is the working tree and uncommitted: `git checkout -- <page>` (or
 `git restore <page>`), then `okf lint`. Recovery from a broken machine is
-not rollback at all — it is §12.4 (`okf restore`).
+not rollback at all — it is §11.4 (`okf restore`).
 
-### 15.3 Maintenance cadence (automated)
+### 13.3 Maintenance cadence (automated)
 
 | Check | Schedule | Mechanism |
 |---|---|---|
-| Encrypted agent/KB config backup | nightly 03:30 UTC | `okf-backup.timer` (§14.3) |
+| Encrypted agent/KB config backup | nightly 03:30 UTC | `okf-backup.timer` (§12.3) |
 | Vault health (lint, index-drift, backup decrypt + freshness) | Saturdays 04:00 UTC | `okf-health.timer` → `okf-health.sh` (infra repo) |
 | Failure notification | Saturdays 05:00 UTC | Hermes cronjob `okf-health-watcher` (job `9805e3a08dd4`, **script-only `no_agent`** — `~/.hermes/scripts/okf-health-watch.sh`, no LLM in the loop) reads the service result and reports to this chat |
 

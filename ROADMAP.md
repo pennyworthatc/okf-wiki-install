@@ -673,3 +673,149 @@ Relevant files:
   - quartz/PINNED.md, quartz/tools/README.md
   - packaging/okf-wiki-quartz.service
 ```
+
+## README restructure (2026-12-12)
+
+User decision: the installer README should be a clean operational reference —
+the per-phase **Roadmap section (former §8)** and the **Immediate-next-action
+section (former §13)** moved out of README.md into this file (below). README
+sections renumbered 1–13; all cross-references (§N and §N.M) updated and
+audited (no dangling refs). This file is now the single home for phase
+status/history.
+
+## 8. Roadmap
+
+The roadmap is a record of implementation status, not a guarantee that every future component must be installed.
+
+### Phase 0 — Project foundation
+
+**Status: Complete**
+
+- Establish the three-repository architecture.
+- Define the separation between public installer, private vault, and private infrastructure.
+- Establish the local installer working copy and GitHub repository.
+- Document the design principles and operational constraints.
+
+### Phase 1 — Offline core
+
+**Status: Complete for the initial implementation**
+
+- Create the reusable local installer and bootstrap workflow.
+- Establish the OKF-compatible vault structure.
+- Add the agent skill and operational scripts.
+- Establish Git-based checkpoints.
+- Keep the core independent of external integrations.
+
+### Phase 2 — Initial vault bootstrap and reference ingestion
+
+**Status: Complete for the initial implementation**
+
+- Initialize the private vault locally.
+- Create the initial directory structure, instructions, and configuration skeleton.
+- Verify the vault's initial Git history.
+- Ingest the canonical OKF specification.
+- Ingest the Pi and Hermes reference materials.
+- Verify raw files, logs, indexes, and ingestion commits.
+
+### Phase 3 — Project documentation and handoff standard
+
+**Status: Complete**
+
+- Rewrite this README to reflect actual functionality.
+- Document the operational workflow and CLI.
+- Record completed milestones and verified repository state.
+- Establish a repeatable handoff procedure.
+- Commit and publish the documentation update.
+
+### Phase 4 — Curated knowledge workflow
+
+**Status: Complete**
+
+- Inspect the ingested OKF and implementation references. — done
+- Define and test the first curated pages. — done (6 pages)
+- Verify provenance conventions. — done (footnote-keyed-to-`sources[].id`, `/raw/` resources)
+- Exercise intentional page updates. — done (`okf update --touch-generated`)
+- Verify search and index behavior. — done
+- Test lint/health checks and document their actual behavior. — done (see ROADMAP.md)
+- Close out known CLI/lint gaps. — done (scoped `git add`, lint provenance check, `--touch-generated` warning, link-check skips code spans/fences, `okf create` + ingest→skeleton wiring)
+
+Accepted as-is (documented, not defects to fix now): `search` has no ranking — the calling model re-ranks hits from title/description, sufficient at this corpus size; `okf update` re-serializes frontmatter (values preserved, formatting normalized). Known gaps and decisions are tracked in ROADMAP.md ("Phase 4") and `curated/notes/phase4-open-questions.md` in the vault.
+
+### Phase 5 — Quartz WebView
+
+**Status: Complete (merged to `main`, pushed, service active)**
+
+- Select and pin a Quartz version. — done (v5.5.0 vendored; see `quartz/PINNED.md`)
+- Configure a local, read-oriented view of the vault. — done (curated pages only; `raw/`, `log.md`, `AGENTS.md`, `.okf-wiki/`, `.obsidian/` excluded)
+- Keep the Markdown vault as the canonical source. — done (build reads the vault read-only; `git status` stays clean; verified)
+- Verify that the WebView does not expose the vault publicly. — done (loopback-only listener; leak audit of `public/` clean; non-loopback bind refused by the server; see §11 for procedures)
+- Document build, update, and recovery procedures. — done (§11 below; `quartz/PINNED.md`, `quartz/tools/README.md`, `packaging/okf-wiki-quartz.service`)
+
+### Phase 6 — Human editing and private synchronization
+
+**Status: Complete (merged to `main`, pushed)**
+
+- Configure Obsidian against the vault. — done (committed `.obsidian/` scaffold: core plugins, safe defaults; device-local state gitignored inside `.obsidian/`)
+- Decide and document the private vault GitHub remote. — done (private `pennyworthatc/okf-wiki-vault`; created and `main` pushed 2026-12-11 after leak gates)
+- Establish a safe synchronization workflow. — done (§12; private remote is the sync hub, single remote, two-writer rules)
+- Verify conflict handling and recovery. — done (`okf restore` verified across clone/update/fresh/no-origin/refusal paths; `--ff-only` only; divergence simulation refused; scratch copies only)
+- Keep credentials outside the public installer. — done (remote auth rides the machine's gh credential helper; nothing credential-shaped in the installer or vault)
+- Rebuild-anywhere capability. — done (`okf restore` subcommand: clone from private remote, or fresh local vault without one; lint-verified; §12.4)
+
+### Phase 7 — Infrastructure and remote access
+
+**Status: Complete (merged to `main`, pushed)**
+
+- Create/configure `okf-wiki-infra`. — done (private repo, local at `/opt/okf-wiki/okf-wiki-infra`: bootstrap, backup tooling, age public key; GitHub private remote)
+- Add reproducible server configuration and deployment automation. — done (`server/bootstrap.sh`: fresh-box → Tailscale, installer clone, `okf restore` vault, Quartz build + service, tailnet HTTPS, backup timer; idempotent, documented prompts)
+- Configure Tailscale for private access. — done (`tailscale serve --bg --https=443 → 127.0.0.1:8080`; tailnet-only; HTTPS leak battery re-run through the proxy: pages 200, raw/log/AGENTS/config/traversal 404; loopback bind unchanged)
+- Establish encrypted secrets and separate backups. — done (age keypair on-box, public key committed; nightly `okf-backup.timer` tars the agent/KB secret+config manifest, encrypts BEFORE exfiltration, pushes to private `okf-wiki-backups`; decrypt-verified each run; retention 30d)
+- Verify restore procedures. — done (drill from a fresh clone of the backups repo: decrypt, sandboxed extraction with path rewrite, all 9 files present and byte-identical; `okf restore` path re-verified; see ROADMAP for the absolute-names lesson)
+
+### Phase 8 — Migration and routine maintenance
+
+**Status: Complete (merged to `main`, pushed)**
+
+- Inspect any existing knowledge base before migration. — done (audit: no legacy KB on this box; user named `pennyworthatc/llm-wiki` — the initial setup of the lost PKB — as the migration source; inventoried: 9 raw-eligible + 12 curated candidates + 4 old-system files)
+- Define a non-destructive migration procedure. — done (`okf migrate`: explicit user-named source only — never scans the host; inventory/plan → user review → `--yes` executes; raw ingested immutably, curated pages converted to REVIEW-marked skeletons with legacy metadata preserved)
+- Preserve provenance and source material. — done (all 9 raw sources ingested hash-named with old metadata carried into `legacy:` frontmatter; 11 knowledge pages + 11 source skeletons hand-curated: footnotes keyed to `sources[].id`, `/raw/...` links, wikilinks normalized; lint 0 across 34 pages)
+- Test health checks and periodic maintenance. — done (`okf-health.sh` + weekly `okf-health.timer` in the infra repo: lint, index-drift, backup decrypt spot-check + freshness; negative test verified; Telegram watcher via Hermes cronjob fires Saturdays 05:00 UTC)
+- Document backup, restore, and rollback. — done (§15: migration procedure, rollback of a bad edit, maintenance cadence)
+
+
+## 13. Immediate next action
+
+Phase 6 is closed: private vault remote `pennyworthatc/okf-wiki-vault`
+created and pushed (leak gates passed), `okf restore` added and verified
+across clone/update/fresh/no-origin/refusal paths on scratch copies,
+`.obsidian/` scaffold committed to the vault, sync and disaster-recovery
+procedures documented in §12. Installer merged to `main` and pushed; the
+worktree and branch were removed.
+
+Phase 7 is closed: private `okf-wiki-infra` created and pushed (`7db230f`,
+visibility verified `PRIVATE`), private `okf-wiki-backups` receiving
+nightly age-encrypted agent/KB config archives (decrypt-verified on every
+run, retention 30d), `tailscale serve` publishing the WebView tailnet-only
+with the leak battery re-verified through the proxy, restore drill passed
+(9/9 files byte-identical; the `--absolute-names` drill lesson is recorded
+in §14.5). Installer docs merged to `main` and pushed; worktree and branch
+removed.
+
+Phase 8 is closed, and with it the roadmap: `okf migrate` shipped
+(prompted, explicit-source migration with the restore-vs-migrate decision
+rule in §15.1), the legacy `llm-wiki` knowledge migrated and curated into
+the vault (34 pages, lint 0), weekly `okf-health.timer` active, Telegram
+watcher running script-only (`no_agent` — no LLM failure mode), §15
+procedures documented. Installer and infra changes merged and pushed;
+worktree and branch removed.
+
+Next action: none scheduled — Phases 0–8 are executed. Ongoing work is
+routine: curation passes (the vault now also carries the migrated Skyrim /
+GoW / derivatives knowledge), monthly review of the maintenance cadence
+(§15.3), and any new phase the user defines.
+
+
+Renumbering note (for tracing old references): former README §9 Handoff→§8,
+§10 Recovery→§9, §11 Quartz→§10, §12 Editing/sync→§11, §13 Next-action→(moved
+here, above), §14 Infra→§12, §15 Migration→§13. Old external references to
+"README §11 (Quartz)" etc. map via that table.
